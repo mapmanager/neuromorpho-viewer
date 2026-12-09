@@ -1,0 +1,11 @@
+[project]
+name = "neuromorpho-viewer-tools"
+version = "0.0.0"
+description = "Local Python tooling for neuromorpho-viewer (batch SWC fetch)"
+requires-python = ">=3.13"
+dependencies = [
+    "requests",
+]
+
+[tool.uv]
+package = false

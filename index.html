@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NeuroMorpho SWC Viewer</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: ui-sans-serif, system-ui, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #0f172a;
+        color: #e2e8f0;
+      }
+      body {
+        display: grid;
+        grid-template-columns: minmax(280px, 320px) 1fr;
+        grid-template-rows: 100vh;
+        height: 100vh;
+        overflow: hidden;
+      }
+      aside {
+        padding: 1rem;
+        border-right: 1px solid #334155;
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        overflow: hidden;
+        min-height: 0;
+      }
+      #toolbar-scroll {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: auto;
+      }
+      #analysis-panels {
+        flex: 0 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        max-height: 42vh;
+        min-height: 0;
+        overflow: auto;
+      }
+      #analysis-panels pre {
+        max-height: 18vh;
+      }
+      main {
+        display: grid;
+        grid-template-rows: minmax(160px, 32vh) 1fr;
+        min-width: 0;
+        min-height: 0;
+      }
+      #catalog {
+        border-bottom: 1px solid #334155;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+        overflow: hidden;
+        background: #0b1220;
+      }
+      #catalog-header {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.5rem 0.75rem;
+        border-bottom: 1px solid #1e293b;
+        font-size: 0.8rem;
+        color: #94a3b8;
+      }
+      #catalog-scroll {
+        overflow: auto;
+        min-width: 0;
+        min-height: 0;
+        flex: 1;
+      }
+      #neuron-table {
+        width: max-content;
+        min-width: 100%;
+        border-collapse: collapse;
+        font-size: 0.75rem;
+      }
+      #neuron-table a {
+        color: #7dd3fc;
+        text-decoration: none;
+      }
+      #neuron-table a:hover {
+        text-decoration: underline;
+      }
+      #neuron-table .row-index {
+        color: #94a3b8;
+        text-align: right;
+        width: 2.5rem;
+        max-width: 2.5rem;
+      }
+      #neuron-table th,
+      #neuron-table td {
+        padding: 0.35rem 0.55rem;
+        border-bottom: 1px solid #1e293b;
+        text-align: left;
+        vertical-align: top;
+        white-space: nowrap;
+        max-width: 18rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #neuron-table th {
+        position: sticky;
+        top: 0;
+        background: #0f172a;
+        color: #94a3b8;
+        font-weight: 600;
+        z-index: 1;
+      }
+      #neuron-table th.sortable {
+        cursor: pointer;
+        user-select: none;
+      }
+      #neuron-table th.sortable:hover {
+        color: #e2e8f0;
+      }
+      #neuron-table th.sorted-asc::after,
+      #neuron-table th.sorted-desc::after {
+        margin-left: 0.25rem;
+        color: #7dd3fc;
+      }
+      #neuron-table th.sorted-asc::after {
+        content: "▲";
+        font-size: 0.65em;
+      }
+      #neuron-table th.sorted-desc::after {
+        content: "▼";
+        font-size: 0.65em;
+      }
+      #neuron-table tbody tr {
+        cursor: pointer;
+      }
+      #neuron-table tbody tr:hover {
+        background: #1e293b;
+      }
+      #neuron-table tbody tr.selected {
+        background: #0c4a6e;
+      }
+      #neuron-table td.wrap {
+        white-space: normal;
+        max-width: 14rem;
+      }
+      #viewer {
+        min-height: 0;
+        width: 100%;
+        height: 100%;
+      }
+      #viewer canvas {
+        display: block;
+        width: 100% !important;
+        height: 100% !important;
+      }
+      h1 {
+        font-size: 1rem;
+        margin: 0;
+        font-weight: 600;
+      }
+      label {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+        font-size: 0.85rem;
+        color: #cbd5e1;
+      }
+      input,
+      button {
+        font: inherit;
+      }
+      input[type="text"] {
+        background: #020617;
+        color: #e2e8f0;
+        border: 1px solid #475569;
+        border-radius: 0.375rem;
+        padding: 0.4rem 0.5rem;
+        min-width: 0;
+        flex: 1;
+      }
+      pre {
+        margin: 0;
+        padding: 0.75rem;
+        background: #020617;
+        border: 1px solid #334155;
+        border-radius: 0.5rem;
+        font-size: 0.75rem;
+        line-height: 1.4;
+        overflow: auto;
+        white-space: pre-wrap;
+      }
+      details {
+        font-size: 0.8rem;
+        color: #cbd5e1;
+      }
+      details pre {
+        max-height: 160px;
+        margin-top: 0.5rem;
+      }
+      .row {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      button {
+        cursor: pointer;
+        background: #1e293b;
+        color: #e2e8f0;
+        border: 1px solid #475569;
+        border-radius: 0.375rem;
+        padding: 0.4rem 0.65rem;
+      }
+      button.active {
+        background: #0369a1;
+        border-color: #38bdf8;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .hint {
+        font-size: 0.75rem;
+        color: #94a3b8;
+        line-height: 1.35;
+      }
+      .status {
+        font-size: 0.75rem;
+        color: #93c5fd;
+        min-height: 1.2em;
+      }
+      .status.error {
+        color: #fca5a5;
+      }
+      hr {
+        border: 0;
+        border-top: 1px solid #334155;
+        margin: 0.25rem 0;
+      }
+    </style>
+  </head>
+  <body>
+    <aside>
+      <div id="toolbar-scroll">
+        <h1>SWC viewer</h1>
+        <p class="hint">
+          Fetch a journal PMID from NeuroMorpho.org, then click a row in the
+          catalog to load that cell’s <code>.CNG.swc</code>.
+          Query uses <code>reference_pmid</code>. Example PMID is 39576005 or 25980955.
+        </p>
+
+        <label>
+          PMID
+          <span class="row">
+            <input id="pmid" type="text" value="39576005" inputmode="numeric" />
+            <button id="fetch-pmid" type="button">Fetch</button>
+          </span>
+        </label>
+        <p id="status" class="status" aria-live="polite"></p>
+
+        <details>
+          <summary>Raw JSON</summary>
+          <pre id="meta-raw">—</pre>
+        </details>
+
+        <hr />
+
+        <label>
+          Open SWC
+          <input id="file" type="file" accept=".swc,.CNG.swc,text/plain" />
+        </label>
+        <div class="row">
+          <button id="mode-frusta" type="button">Frusta</button>
+          <button id="mode-lines" type="button">Lines</button>
+          <button id="fit" type="button">Fit</button>
+        </div>
+        <p class="hint">
+          <strong>Frusta</strong> = tapered tubes.
+          <strong>Lines</strong> = centerlines. Zoom in to see the difference.
+        </p>
+      </div>
+      <div id="analysis-panels">
+        <details id="morphometry-details">
+          <summary>Morphometry</summary>
+          <pre id="morphometry">Select a catalog neuron to load NeuroMorpho Measurements.</pre>
+        </details>
+        <details id="local-analysis-details">
+          <summary>Local SWC Analysis</summary>
+          <pre id="qa">No morphology loaded.</pre>
+        </details>
+      </div>
+    </aside>
+
+    <main>
+      <section id="catalog" aria-label="NeuroMorpho neuron catalog">
+        <div id="catalog-header">
+          <span>Neuron catalog</span>
+          <span id="catalog-count">Fetch a PMID to list SWCs</span>
+        </div>
+        <div id="catalog-scroll">
+          <table id="neuron-table">
+            <thead></thead>
+            <tbody>
+              <tr>
+                <td colspan="10">No neurons loaded.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <div id="viewer"></div>
+    </main>
+
+    <script type="module" src="/src/demo/main.ts"></script>
+  </body>
+</html>

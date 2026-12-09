@@ -1,0 +1,15 @@
+export { parseSwc } from "./parseSwc.ts";
+export type { ParseSwcOptions } from "./parseSwc.ts";
+export { buildNeuronSceneGroup } from "./geometry.ts";
+export { SwcViewer } from "./SwcViewer.ts";
+export {
+  COMPARTMENT_LABELS,
+  DEFAULT_COMPARTMENT_COLORS,
+  type ParsedSwc,
+  type RenderMode,
+  type SomaProxy,
+  type SwcEdge,
+  type SwcNode,
+  type SwcQaReport,
+  type SwcViewerOptions,
+} from "./types.ts";
