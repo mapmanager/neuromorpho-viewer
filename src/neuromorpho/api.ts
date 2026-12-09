@@ -4,8 +4,14 @@ import type {
   NeuroMorphoSelectResponse,
 } from "./types.ts";
 
-/** Dev Vite proxy prefix → https://neuromorpho.org (see vite.config.ts). */
-export const NMO_PROXY_PREFIX = "/nmo-api";
+/**
+ * NeuroMorpho origin for API + SWC downloads.
+ * Dev uses the Vite `/nmo-api` proxy (see vite.config.ts). Production static
+ * builds call https://neuromorpho.org directly (may be blocked by CORS).
+ */
+export const NMO_PROXY_PREFIX = import.meta.env.DEV
+  ? "/nmo-api"
+  : "https://neuromorpho.org";
 
 const API_PMID_FIELD = "reference_pmid";
 

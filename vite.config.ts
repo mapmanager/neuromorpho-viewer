@@ -1,11 +1,15 @@
 import { defineConfig } from "vite";
 
+// GitHub Pages project site needs a non-root base (set VITE_BASE in CI).
+const base = process.env.VITE_BASE || "/";
+
 export default defineConfig({
+  base,
   root: ".",
   server: {
     port: 5180,
     open: false,
-    // Browser cannot call neuromorpho.org directly (CORS / TLS). Dev-only proxy.
+    // Dev-only proxy: browser CORS often blocks neuromorpho.org.
     proxy: {
       "/nmo-api": {
         target: "https://neuromorpho.org",
