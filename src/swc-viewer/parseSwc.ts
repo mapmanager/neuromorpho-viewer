@@ -1,9 +1,23 @@
+/**
+ * Pure SWC text parser: nodes, edges, soma proxies, and local QA metrics.
+ * No Three.js dependency — safe for tests and headless use.
+ */
+
 import type { ParsedSwc, SomaProxy, SwcEdge, SwcNode } from "./types.ts";
 
+/** Options for {@link parseSwc}. */
 export interface ParseSwcOptions {
+  /** Clamp radii below this value (µm). Default 0.15. */
   minRadiusUm?: number;
 }
 
+/**
+ * Parse SWC / CNG.swc text into a graph plus integrity metrics.
+ *
+ * @param text - Full file contents (comments with `#` are skipped).
+ * @param options - Radius clamp and future parse knobs.
+ * @returns Nodes map, renderable edges, soma sphere nodes, and {@link SwcQaReport}.
+ */
 export function parseSwc(text: string, options: ParseSwcOptions = {}): ParsedSwc {
   const minRadiusUm = options.minRadiusUm ?? 0.15;
   const nodes = new Map<number, SwcNode>();

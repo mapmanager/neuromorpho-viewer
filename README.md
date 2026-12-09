@@ -13,17 +13,40 @@ License: [GNU GPL v3](LICENSE).
 
 - Query NeuroMorpho by journal PMID (`reference_pmid`)
 - Catalog table (species, Ch+/Ch-, regions, link to NeuroMorpho cell page)
-- Lazy-load `.CNG.swc` into an orbitable 3D viewer (frusta or lines)
+- Lazy-load `.CNG.swc` into an orbitable 3D viewer (tubes or lines)
+- Viewer Options chrome: render mode, line width, scale bar, fit, screenshots
 - Show curated **Morphometry** from `/api/morphometry/id/{id}`
 - **Local SWC Analysis** from the parsed file (integrity + cable length)
 - Optional **Open SWC** for local files
 
 `SwcViewer` (`src/swc-viewer/`) is framework-agnostic. API helpers live in
-`src/neuromorpho/`.
+`src/neuromorpho/`. Agent/edit rules: [`AGENTS.md`](AGENTS.md).
+
+## SWC file format
+
+Source of truth for `.swc` / `.CNG.swc` layout and compartment type codes:
+
+**[SWC specification](https://swc-specification.readthedocs.io/en/latest/index.html)**
+
+(NeuroMorpho.org follows this standardized SWC convention. Our parser in
+`src/swc-viewer/parseSwc.ts` implements that 7-column point matrix.)
 
 **Note:** Local `npm run dev` proxies NeuroMorpho through Vite (avoids CORS).
 The GitHub Pages build calls `neuromorpho.org` directly; if the browser blocks
 those requests, use **Open SWC** or run the app locally.
+
+## Related SWC viewers
+
+Other browser tools for inspecting or editing SWC morphology (not affiliated
+with this repo):
+
+| Project | What it offers | Links |
+|---|---|---|
+| **Neuron SWC Editor** (`deangeckt/swc_editor`) | In-browser **2D + 3D** view/edit of `.swc`, branch edits, PNG export, NeuroMorpho search, MICrONS-oriented workflows | [GitHub](https://github.com/deangeckt/swc_editor) · [Live](https://deangeckt.github.io/swc_editor/) |
+| **neuTube** | Desktop neuron reconstruction from fluorescence volumes; load/view/edit SWC (tubes, lines, spheres). Successor workflows live in Atlas | [neutracing.com](https://www.neutracing.com/) · [Paper (eNeuro)](https://pmc.ncbi.nlm.nih.gov/articles/PMC4586918/) |
+
+This project focuses on NeuroMorpho PMID cataloging plus a reusable display-only
+`SwcViewer` (tubes/lines, local QA, morphometry panel)—not full morphology editing.
 
 ## Local run
 

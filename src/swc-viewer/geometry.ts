@@ -1,8 +1,25 @@
+/**
+ * Build Three.js scene graphs from a {@link ParsedSwc}.
+ *
+ * Frusta mode merges tapered cylinders; lines mode uses fat screen-space
+ * segments (`LineSegments2`) so linewidth works across platforms.
+ */
+
 import * as THREE from "three";
+import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
+import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
+import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 import type { ParsedSwc, RenderMode, SwcEdge, SwcNode } from "./types.ts";
 
 const UP = new THREE.Vector3(0, 1, 0);
 
+/**
+ * Merge parent→child segments into one tapered frustum mesh (open cylinders).
+ *
+ * @param edges - Segments sharing one compartment color.
+ * @param radialSegments - Cylinder tessellation around the shaft.
+ * @returns Merged BufferGeometry in SWC/µm coordinates.
+ */
 function buildTaperedFrustaGeometry(
   edges: SwcEdge[],
   radialSegments: number
@@ -77,7 +94,13 @@ function buildTaperedFrustaGeometry(
   return merged;
 }
 
-function buildLineGeometry(edges: SwcEdge[]): THREE.BufferGeometry {
+/**
+ * Pack edges into a {@link LineSegmentsGeometry} for fat lines.
+ *
+ * @param edges - Segments for one compartment type.
+ * @returns Geometry whose positions are parent/child pairs in µm.
+ */
+function buildLineSegmentsGeometry(edges: SwcEdge[]): LineSegmentsGeometry {
   const positions = new Float32Array(edges.length * 6);
   let offset = 0;
   for (const edge of edges) {
@@ -88,12 +111,17 @@ function buildLineGeometry(edges: SwcEdge[]): THREE.BufferGeometry {
     positions[offset++] = edge.child.y;
     positions[offset++] = edge.child.z;
   }
-  const geom = new THREE.BufferGeometry();
-  geom.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-  geom.computeBoundingSphere();
+  const geom = new LineSegmentsGeometry();
+  geom.setPositions(positions);
   return geom;
 }
 
+/**
+ * Instanced soma spheres (type-1 or root proxies).
+ *
+ * @param somaNodes - Nodes to instance as unit spheres scaled by radius.
+ * @param colorHex - MeshStandardMaterial color.
+ */
 function buildSomaGroup(somaNodes: SwcNode[], colorHex: number): THREE.Group {
   const group = new THREE.Group();
   // Named as soma even when nodes are CNG roots (qa.somaProxy === "root").
@@ -111,7 +139,8 @@ function buildSomaGroup(somaNodes: SwcNode[], colorHex: number): THREE.Group {
 
   somaNodes.forEach((node, i) => {
     dummy.position.set(node.x, node.y, node.z);
-    dummy.scale.setScalar(node.r);
+    // Keep tiny somas visible next to long arbors (display floor only).
+    dummy.scale.setScalar(Math.max(node.r, 2));
     dummy.updateMatrix();
     mesh.setMatrixAt(i, dummy.matrix);
   });
@@ -121,12 +150,33 @@ function buildSomaGroup(somaNodes: SwcNode[], colorHex: number): THREE.Group {
   return group;
 }
 
+/** Optional mesh-build knobs beyond mode / colors. */
+export interface BuildNeuronSceneOptions {
+  /** Screen-space linewidth for lines mode (CSS pixels). Default 2. */
+  lineWidthPx?: number;
+}
+
+/**
+ * Build a neuron `Group` and a map of compartment type → Object3D.
+ *
+ * Advanced / optional entry point for custom scenes. Prefer {@link SwcViewer}
+ * for normal embedding.
+ *
+ * @param parsed - Output of {@link parseSwc}.
+ * @param colors - Hex colors keyed by compartment type.
+ * @param mode - `tubes` (tapered cylinders) or `lines` (fat centerlines).
+ * @param radialSegments - Frusta cylinder tessellation.
+ * @param options - Line width and future mesh knobs.
+ * @returns `root` to add to a scene, and `byType` for visibility toggles.
+ */
 export function buildNeuronSceneGroup(
   parsed: ParsedSwc,
   colors: Record<number, number>,
   mode: RenderMode,
-  radialSegments: number
+  radialSegments: number,
+  options: BuildNeuronSceneOptions = {}
 ): { root: THREE.Group; byType: Map<number, THREE.Object3D> } {
+  const lineWidthPx = options.lineWidthPx ?? 2;
   const root = new THREE.Group();
   const byType = new Map<number, THREE.Object3D>();
 
@@ -149,9 +199,13 @@ export function buildNeuronSceneGroup(
     let obj: THREE.Object3D;
 
     if (mode === "lines") {
-      const geom = buildLineGeometry(edges);
-      const mat = new THREE.LineBasicMaterial({ color: colorHex });
-      obj = new THREE.LineSegments(geom, mat);
+      const geom = buildLineSegmentsGeometry(edges);
+      const mat = new LineMaterial({
+        color: colorHex,
+        linewidth: lineWidthPx,
+        worldUnits: false,
+      });
+      obj = new LineSegments2(geom, mat);
     } else {
       const geom = buildTaperedFrustaGeometry(edges, radialSegments);
       const mat = new THREE.MeshStandardMaterial({

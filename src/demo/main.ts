@@ -1,3 +1,8 @@
+/**
+ * Demo shell: PMID catalog → row select → SWC + morphometry → {@link SwcViewer}.
+ * Not part of the reusable library API. Display controls live in viewer chrome.
+ */
+
 import {
   fetchCngSwcText,
   fetchMorphometryById,
@@ -8,7 +13,7 @@ import {
 } from "../neuromorpho/api.ts";
 import type { NeuroMorphoNeuron } from "../neuromorpho/types.ts";
 import { COMPARTMENT_LABELS, SwcViewer } from "../swc-viewer/index.ts";
-import type { RenderMode, SwcQaReport } from "../swc-viewer/index.ts";
+import type { SwcQaReport } from "../swc-viewer/index.ts";
 
 function requireEl<T extends Element>(selector: string): T {
   const el = document.querySelector<T>(selector);
@@ -17,39 +22,37 @@ function requireEl<T extends Element>(selector: string): T {
 }
 
 const viewerEl = requireEl<HTMLElement>("#viewer");
-const fileInput = requireEl<HTMLInputElement>("#file");
+// Local Open SWC file input — restore with #file in index.html when re-enabled.
+// const fileInput = requireEl<HTMLInputElement>("#file");
 const qaEl = requireEl<HTMLElement>("#qa");
 const morphometryEl = requireEl<HTMLElement>("#morphometry");
 const morphometryDetails = requireEl<HTMLDetailsElement>("#morphometry-details");
 const localAnalysisDetails = requireEl<HTMLDetailsElement>("#local-analysis-details");
+const swcTextEl = requireEl<HTMLElement>("#swc-text");
 const metaRawEl = requireEl<HTMLElement>("#meta-raw");
 const statusEl = requireEl<HTMLElement>("#status");
+const pubmedLink = requireEl<HTMLAnchorElement>("#pubmed-link");
 const catalogCountEl = requireEl<HTMLElement>("#catalog-count");
 const pmidInput = requireEl<HTMLInputElement>("#pmid");
 const fetchBtn = requireEl<HTMLButtonElement>("#fetch-pmid");
 const tableHead = requireEl<HTMLTableSectionElement>("#neuron-table thead");
 const tableBody = requireEl<HTMLTableSectionElement>("#neuron-table tbody");
-const fitBtn = document.querySelector("#fit");
-const frustaBtn = document.querySelector<HTMLButtonElement>("#mode-frusta");
-const linesBtn = document.querySelector<HTMLButtonElement>("#mode-lines");
 
 const viewer = new SwcViewer(viewerEl);
 let loadedName = "";
 let lastQa: SwcQaReport | null = null;
-let renderMode: RenderMode = "frusta";
 let neurons: NeuroMorphoNeuron[] = [];
 let selectedId: number | null = null;
 let selectAbort: AbortController | null = null;
 let sortKey: string | null = null;
 let sortDir: "asc" | "desc" = "asc";
 
-function formatQa(qa: SwcQaReport, name: string, mode: RenderMode): string {
+function formatQa(qa: SwcQaReport, name: string): string {
   const types = qa.typesPresent
     .map((type) => `${type}:${COMPARTMENT_LABELS[type] ?? `type ${type}`}`)
     .join(", ");
   return [
     `file: ${name}`,
-    `renderMode: ${mode}`,
     `nodes: ${qa.nodeCount}`,
     `edges: ${qa.edgeCount}`,
     `roots: ${qa.rootCount}`,
@@ -65,26 +68,21 @@ function formatQa(qa: SwcQaReport, name: string, mode: RenderMode): string {
 
 function setStatus(message: string, isError = false): void {
   statusEl.textContent = message;
+  statusEl.title = message;
   statusEl.classList.toggle("error", isError);
 }
 
-function syncModeButtons(mode: RenderMode): void {
-  frustaBtn?.classList.toggle("active", mode === "frusta");
-  linesBtn?.classList.toggle("active", mode === "lines");
-  if (lastQa && loadedName) {
-    qaEl.textContent = formatQa(lastQa, loadedName, mode);
-  }
-}
-
-function setMode(mode: RenderMode): void {
-  if (!lastQa) {
-    qaEl.textContent = "Load an SWC before switching render mode.";
-    localAnalysisDetails.open = true;
+/** Show or hide a PubMed deep link for the fetched PMID. */
+function setPubmedLink(pmid: string | null): void {
+  if (!pmid) {
+    pubmedLink.hidden = true;
+    pubmedLink.removeAttribute("href");
+    pubmedLink.textContent = "";
     return;
   }
-  viewer.setRenderMode(mode);
-  renderMode = mode;
-  syncModeButtons(mode);
+  pubmedLink.href = `https://pubmed.ncbi.nlm.nih.gov/${pmid}/`;
+  pubmedLink.textContent = `PubMed ${pmid}`;
+  pubmedLink.hidden = false;
 }
 
 function showNeuronRawJson(neuron: NeuroMorphoNeuron | null): void {
@@ -96,12 +94,17 @@ function clearMorphometry(message: string): void {
   morphometryDetails.open = false;
 }
 
+function clearSwcText(message = "No morphology loaded."): void {
+  swcTextEl.textContent = message;
+}
+
 function applySwcText(text: string, name: string): void {
+  // Preserve viewer display state (tubes/lines, line width, scale bar, chrome).
+  // loadSwcText rebuilds geometry and fits the camera to the new structure.
   lastQa = viewer.loadSwcText(text);
   loadedName = name;
-  renderMode = "frusta";
-  viewer.setRenderMode("frusta");
-  syncModeButtons(renderMode);
+  qaEl.textContent = formatQa(lastQa, loadedName);
+  swcTextEl.textContent = text;
   localAnalysisDetails.open = true;
 }
 
@@ -232,8 +235,11 @@ async function onFetchPmid(): Promise<void> {
   sortKey = null;
   sortDir = "asc";
   setStatus(`Fetching reference_pmid:${pmid}…`);
+  setPubmedLink(null);
   showNeuronRawJson(null);
   clearMorphometry("Select a catalog neuron to load NeuroMorpho Measurements.");
+  clearSwcText();
+  qaEl.textContent = "No morphology loaded.";
   try {
     const result = await fetchNeuronsByPmid(pmid);
     neurons = result.neurons;
@@ -241,11 +247,13 @@ async function onFetchPmid(): Promise<void> {
     fillNeuronTable();
     const total = result.page?.totalElements ?? neurons.length;
     setStatus(`Loaded ${neurons.length} neurons (totalElements=${total}).`);
+    setPubmedLink(pmid);
   } catch (error) {
     neurons = [];
     renderTableHeader();
     fillNeuronTable();
     setStatus(error instanceof Error ? error.message : String(error), true);
+    setPubmedLink(null);
   } finally {
     fetchBtn.disabled = false;
   }
@@ -264,14 +272,14 @@ async function onNeuronSelected(neuronId: number): Promise<void> {
   selectAbort = new AbortController();
   const { signal } = selectAbort;
   morphometryEl.textContent = "Loading Morphometry…";
-  setStatus(`Downloading ${neuron.neuron_name}.CNG.swc + morphometry…`);
+  setStatus(`Loading ${neuron.neuron_name}…`);
   const swcPromise = fetchCngSwcText(neuron, { signal });
   const morphPromise = fetchMorphometryById(neuron.neuron_id, { signal });
   try {
     const text = await swcPromise;
     if (signal.aborted) return;
     applySwcText(text, `${neuron.neuron_name}.CNG.swc`);
-    setStatus(`Loaded ${neuron.neuron_name}.CNG.swc`);
+    setStatus(`Loaded ${neuron.neuron_name}`);
   } catch (error) {
     if (signal.aborted) return;
     setStatus(error instanceof Error ? error.message : String(error), true);
@@ -287,16 +295,19 @@ async function onNeuronSelected(neuronId: number): Promise<void> {
   }
 }
 
+/*
 fileInput.addEventListener("change", async () => {
   const file = fileInput.files?.[0];
   if (!file) return;
   markSelectedRow(null);
   showNeuronRawJson(null);
   clearMorphometry("Select a catalog neuron to load NeuroMorpho Measurements.");
+  clearSwcText("Loading local SWC…");
   const text = await file.text();
   applySwcText(text, file.name);
   setStatus(`Loaded local file ${file.name}`);
 });
+*/
 
 tableBody.addEventListener("click", (event) => {
   const target = event.target;
@@ -318,9 +329,5 @@ pmidInput.addEventListener("keydown", (event) => {
   }
 });
 
-fitBtn?.addEventListener("click", () => viewer.fitCamera());
-frustaBtn?.addEventListener("click", () => setMode("frusta"));
-linesBtn?.addEventListener("click", () => setMode("lines"));
 renderTableHeader();
 fillNeuronTable();
-syncModeButtons(renderMode);

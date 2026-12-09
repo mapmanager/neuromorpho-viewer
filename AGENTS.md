@@ -1,0 +1,116 @@
+# neuromorpho-viewer — Agent Instructions
+
+Instructions for LLMs editing this repository. Prefer reading code over README
+for behavior. Follow ticket scope; ask when ambiguous.
+
+## Role
+
+Act as a **senior developer**:
+
+- Make executive decisions for clear, low-risk choices (naming, local refactors
+  in the touched file, JSDoc wording, small API extensions that match existing
+  patterns).
+- For **nuanced** decisions (public API shape, cross-package moves, UX defaults,
+  breaking changes, new dependencies), **ask in chat — never guess**.
+- Every clarifying question must include a **senior-dev recommendation** and a
+  one-line why when the tradeoff is non-obvious.
+
+## Package map
+
+| Path | Role |
+|---|---|
+| `src/swc-viewer/` | Reusable Three.js SWC renderer (product library) |
+| `src/neuromorpho/` | NeuroMorpho.org HTTP helpers + catalog column config |
+| `src/demo/main.ts` | Demo shell: PMID fetch, table, wires API ↔ viewer |
+| `index.html` | Demo layout/CSS only |
+| `fetch_neuromorpho.py` | Optional offline batch SWC fetch (Python) |
+
+Do not invent modules or cross-import NeuroMorpho types into `swc-viewer/`.
+
+## Runtime flow (demo)
+
+1. User enters PMID → **Fetch** → `fetchNeuronsByPmid` → catalog table.
+2. Row click → `fetchCngSwcText` + `fetchMorphometryById` in parallel.
+3. SWC text → `SwcViewer.loadSwcText` → parse → mesh → fit camera.
+4. Viewer Options chrome (on `SwcViewer`) controls tubes/lines, line width,
+   scale bar, reset view, and screenshots. Double-click the canvas also
+   calls `fitCamera` (same as Reset view). Dismiss Options via toggle,
+   Close, or Esc (no click-away — table/catalog clicks must keep Options
+   open across SWC swaps). Display state and Options open/closed are
+   preserved across `loadSwcText` swaps. Demo Load + Metadata stay outside
+   the viewer. Local file upload bypasses NeuroMorpho.
+
+## SWC format
+
+Canonical format docs:
+https://swc-specification.readthedocs.io/en/latest/index.html
+
+Parser contract: `src/swc-viewer/parseSwc.ts` (7 columns: id, type, x, y, z,
+radius µm, parent; `#` comments skipped).
+
+## SWC viewer public API
+
+Consumers should import only from `src/swc-viewer/index.ts`.
+
+### Public (stable)
+
+- `SwcViewer` — construct into a DOM container; primary host API
+- `parseSwc` — pure SWC text → `ParsedSwc` + `SwcQaReport`
+- Types / constants: `RenderMode`, `SwcQaReport`, `SwcViewerOptions`,
+  `ParsedSwc`, `SwcNode`, `SwcEdge`, `SomaProxy`, `COMPARTMENT_LABELS`,
+  `DEFAULT_COMPARTMENT_COLORS`
+
+### Advanced / optional
+
+- `buildNeuronSceneGroup` — Three.js mesh build for custom/headless scenes.
+  Not required for normal `SwcViewer` use. Treat as advanced; do not expand its
+  surface casually.
+
+### Host API (methods)
+
+Document and keep typed + JSDoc’d:
+
+- `loadSwcText(text): SwcQaReport` — rebuilds mesh + fits camera; **preserves**
+  render mode, line width, scale bar, and chrome UI state
+- `setRenderMode(mode)` — `"tubes"` | `"lines"`
+- `setLineWidth(px)` — pixel width for **lines** mode (`LineSegments2`)
+- `setCompartmentVisible(type, visible)`
+- `setScalebarVisible(visible)` — µm HTML overlay
+- `fitCamera()` — reset view (also bound to canvas double-click) /
+  `getUmPerPixel()` / `dispose()`
+- `capturePngBlob()` — canvas-only PNG (scale bar overlay not composited)
+- `SwcViewerOptions.chrome` — in-viewer Options panel (default `true`)
+
+`SwcViewer` must remain framework-agnostic: no NeuroMorpho, no demo DOM ids.
+This package is Vite/TypeScript/Three.js only (not NiceGUI or other app stacks).
+
+## Documentation (required)
+
+- **Exported** symbols and all **public** `SwcViewer` methods: TSDoc / JSDoc
+  with purpose, `@param` / `@returns` / `@throws` when useful.
+- Each source file: brief **module** comment describing role in the flow.
+- Private helpers: one-liner only when non-obvious (skip trivial getters).
+- Goal: an LLM (or human) can reconstruct **runtime flow** and the **viewer
+  public API** from docstrings alone.
+
+## Coding rules
+
+- TypeScript strictness as configured; fail fast on invalid input.
+- KISS / smallest change that solves the ticket; no speculative abstraction.
+- Prefer extending existing patterns in `swc-viewer/` over new frameworks.
+- Demo (`src/demo/`, `index.html`) may change for UX; keep library APIs in
+  `swc-viewer/` clean and reusable.
+- Do not drive-by edit `README.md` unless the user explicitly asks.
+- Tests: `npm test` (node test runner). Prefer tests next to the unit under
+  `src/swc-viewer/`.
+
+## Edit scope
+
+- Default: touch one concern (viewer **or** neuromorpho **or** demo).
+- Do not move code across `swc-viewer` ↔ `neuromorpho` unless asked.
+- If a fix seems to need a broad cross-cutting refactor, **stop and ask**.
+
+## Ask, do not guess
+
+Investigate existing code first. If still ambiguous, ask in chat with a
+recommended solution before implementing.

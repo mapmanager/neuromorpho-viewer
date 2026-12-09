@@ -43,6 +43,27 @@
         min-height: 0;
         overflow: auto;
       }
+      .toolbar-section {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+      .toolbar-section-title {
+        margin: 0;
+        font-size: 0.7rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #94a3b8;
+      }
+      .load-group {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        padding: 0.65rem;
+        border: 1px solid #475569;
+        border-radius: 0.5rem;
+      }
       #analysis-panels {
         flex: 0 0 auto;
         display: flex;
@@ -167,6 +188,14 @@
         width: 100% !important;
         height: 100% !important;
       }
+      /* Demo toolbar uses column labels; viewer chrome must stay row-oriented. */
+      .swc-viewer-chrome label {
+        flex-direction: row;
+        align-items: center;
+        gap: 0.35rem;
+        font-size: inherit;
+        color: inherit;
+      }
       h1 {
         font-size: 1rem;
         margin: 0;
@@ -238,13 +267,32 @@
         color: #94a3b8;
         line-height: 1.35;
       }
+      .hint p,
+      .hint ul {
+        margin: 0;
+      }
+      .hint ul {
+        padding-left: 1.25rem;
+      }
       .status {
         font-size: 0.75rem;
         color: #93c5fd;
+        margin: 0;
         min-height: 1.2em;
+        line-height: 1.2em;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       .status.error {
         color: #fca5a5;
+      }
+      #pubmed-link {
+        font-size: 0.75rem;
+        color: #7dd3fc;
+      }
+      #pubmed-link[hidden] {
+        display: none;
       }
       hr {
         border: 0;
@@ -257,46 +305,47 @@
     <aside>
       <div id="toolbar-scroll">
         <h1>SWC viewer</h1>
-        <p class="hint">
-          Fetch a journal PMID from NeuroMorpho.org, then click a row in the
-          catalog to load that cell’s <code>.CNG.swc</code>.
-          Query uses <code>reference_pmid</code>. Example PMID is 39576005 or 25980955.
-        </p>
+        <div class="hint">
+          <p>
+            Fetch a journal PMID from NeuroMorpho.org, then click a row in the
+            catalog to load that cell’s <code>swc</code> file.<BR>
+                Example PMIDs:
+          </p>
+          <ul>
+            <li><code>39576005</code></li>
+            <li><code>25980955</code></li>
+          </ul>
+        </div>
 
-        <label>
-          PMID
-          <span class="row">
-            <input id="pmid" type="text" value="39576005" inputmode="numeric" />
-            <button id="fetch-pmid" type="button">Fetch</button>
-          </span>
-        </label>
-        <p id="status" class="status" aria-live="polite"></p>
+        <section class="load-group" aria-label="Load SWC">
+          <label>
+            PMID
+            <span class="row">
+              <input id="pmid" type="text" value="39576005" inputmode="numeric" />
+              <button id="fetch-pmid" type="button">Fetch</button>
+            </span>
+          </label>
+          <p id="status" class="status" aria-live="polite"></p>
+          <a id="pubmed-link" href="#" target="_blank" rel="noopener noreferrer" hidden></a>
+          <!-- Local file open (restore later with #file handler in src/demo/main.ts):
+          <input id="file" type="file" accept=".swc,.CNG.swc,text/plain" aria-label="Open SWC file" />
+          -->
+        </section>
+      </div>
 
+      <div id="analysis-panels" class="toolbar-section" aria-labelledby="meta-section-title">
+        <h2 id="meta-section-title" class="toolbar-section-title">Metadata</h2>
         <details>
-          <summary>Raw JSON</summary>
+          <summary>NeuroMorpho JSON</summary>
           <pre id="meta-raw">—</pre>
         </details>
-
-        <hr />
-
-        <label>
-          Open SWC
-          <input id="file" type="file" accept=".swc,.CNG.swc,text/plain" />
-        </label>
-        <div class="row">
-          <button id="mode-frusta" type="button">Frusta</button>
-          <button id="mode-lines" type="button">Lines</button>
-          <button id="fit" type="button">Fit</button>
-        </div>
-        <p class="hint">
-          <strong>Frusta</strong> = tapered tubes.
-          <strong>Lines</strong> = centerlines. Zoom in to see the difference.
-        </p>
-      </div>
-      <div id="analysis-panels">
         <details id="morphometry-details">
-          <summary>Morphometry</summary>
+          <summary>NeuroMorpho Morphometry</summary>
           <pre id="morphometry">Select a catalog neuron to load NeuroMorpho Measurements.</pre>
+        </details>
+        <details id="swc-text-details">
+          <summary>Loaded SWC</summary>
+          <pre id="swc-text">No morphology loaded.</pre>
         </details>
         <details id="local-analysis-details">
           <summary>Local SWC Analysis</summary>
