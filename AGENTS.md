@@ -79,7 +79,8 @@ Document and keep typed + JSDoc’d:
 - `setBackground(hex)` — scene clear color + scale-bar contrast (host themes)
 - `fitCamera()` — reset view (also bound to canvas double-click) /
   `getUmPerPixel()` / `dispose()`
-- `capturePngBlob()` — canvas-only PNG (scale bar overlay not composited)
+- `capturePngBlob()` — PNG of the 3D view; includes scale bar when visible
+  (Options chrome never included)
 - `SwcViewerOptions.chrome` — in-viewer Options panel (default `true`)
 
 `SwcViewer` must remain framework-agnostic: no NeuroMorpho, no demo DOM ids.

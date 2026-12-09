@@ -310,22 +310,73 @@ export class SwcViewer {
   }
 
   /**
-   * Capture the current WebGL view as a PNG blob (canvas only; HTML scale bar
-   * overlay is not composited).
+   * Capture the current WebGL view as a PNG blob.
+   *
+   * When the µm scale bar is visible, it is composited into the PNG (matched
+   * to the on-screen overlay). Options chrome is never included.
    *
    * @returns PNG image bytes.
    * @throws If the browser cannot export the canvas.
    */
   async capturePngBlob(): Promise<Blob> {
+    if (this.scalebarVisible && this.parsed) this.updateScalebar();
     this.renderer.render(this.scene, this.camera);
-    const canvas = this.renderer.domElement;
+    const glCanvas = this.renderer.domElement;
+
+    const exportCanvas =
+      this.scalebarVisible && this.parsed
+        ? this.compositeScalebarOntoCanvas(glCanvas)
+        : glCanvas;
+
     const blob = await new Promise<Blob | null>((resolve) => {
-      canvas.toBlob((result) => resolve(result), "image/png");
+      exportCanvas.toBlob((result) => resolve(result), "image/png");
     });
     if (!blob) {
       throw new Error("PNG capture failed (empty canvas blob).");
     }
     return blob;
+  }
+
+  /**
+   * Draw the WebGL frame plus a scale bar matching the HTML overlay layout.
+   *
+   * @param glCanvas - Renderer canvas (may be DPR-scaled).
+   * @returns A new 2D canvas ready for `toBlob`.
+   */
+  private compositeScalebarOntoCanvas(
+    glCanvas: HTMLCanvasElement
+  ): HTMLCanvasElement {
+    const out = document.createElement("canvas");
+    out.width = glCanvas.width;
+    out.height = glCanvas.height;
+    const ctx = out.getContext("2d");
+    if (!ctx) {
+      throw new Error("PNG capture failed (2D context unavailable).");
+    }
+    ctx.drawImage(glCanvas, 0, 0);
+
+    const cssW = Math.max(this.container.clientWidth, 1);
+    const scale = glCanvas.width / cssW;
+    const label = this.scalebarLabelEl.textContent?.trim() || "";
+    const barCssW = parseFloat(this.scalebarBarEl.style.width) || 100;
+    const left = 12 * scale;
+    const bottom = 12 * scale;
+    const gap = 4 * scale;
+    const barH = 3 * scale;
+    const barW = Math.max(barCssW * scale, 1);
+    const fontPx = 12 * scale;
+    const fg = this.scalebarEl.style.color || "#e2e8f0";
+
+    // Overlay is column: bar above label, group inset from bottom-left.
+    const labelBottom = out.height - bottom;
+    const barTop = labelBottom - fontPx * 1.2 - gap - barH;
+    ctx.fillStyle = fg;
+    ctx.fillRect(left, barTop, barW, barH);
+    ctx.font = `${fontPx}px ui-sans-serif, system-ui, sans-serif`;
+    ctx.textBaseline = "bottom";
+    ctx.textAlign = "left";
+    ctx.fillText(label, left, labelBottom);
+    return out;
   }
 
   /** Tear down RAF, observers, GPU resources, chrome, and overlay DOM. */
