@@ -76,6 +76,7 @@ Document and keep typed + JSDoc’d:
 - `setLineWidth(px)` — pixel width for **lines** mode (`LineSegments2`)
 - `setCompartmentVisible(type, visible)`
 - `setScalebarVisible(visible)` — µm HTML overlay
+- `setBackground(hex)` — scene clear color + scale-bar contrast (host themes)
 - `fitCamera()` — reset view (also bound to canvas double-click) /
   `getUmPerPixel()` / `dispose()`
 - `capturePngBlob()` — canvas-only PNG (scale bar overlay not composited)

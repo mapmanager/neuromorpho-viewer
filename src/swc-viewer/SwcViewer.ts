@@ -246,6 +246,31 @@ export class SwcViewer {
   }
 
   /**
+   * Set the WebGL clear / scene background color and match scale-bar contrast.
+   *
+   * Options chrome stays dark (overlay). Call from a host light/dark toggle.
+   *
+   * @param hex - RGB as `0xRRGGBB` (e.g. `0x0f172a` dark, `0xf1f5f9` light).
+   */
+  setBackground(hex: number): void {
+    this.scene.background = new THREE.Color(hex);
+    const luminance =
+      0.2126 * (((hex >> 16) & 0xff) / 255) +
+      0.7152 * (((hex >> 8) & 0xff) / 255) +
+      0.0722 * ((hex & 0xff) / 255);
+    const lightFg = luminance < 0.45;
+    const fg = lightFg ? "#e2e8f0" : "#0f172a";
+    this.scalebarEl.style.color = fg;
+    this.scalebarBarEl.style.background = fg;
+    this.scalebarBarEl.style.boxShadow = lightFg
+      ? "0 0 0 1px rgba(15,23,42,0.6)"
+      : "0 0 0 1px rgba(226,232,240,0.7)";
+    this.scalebarEl.style.textShadow = lightFg
+      ? "0 1px 2px rgba(0,0,0,0.8)"
+      : "0 1px 2px rgba(255,255,255,0.8)";
+  }
+
+  /**
    * Reset the camera to frame the loaded morphology (Options “Reset view” and
    * canvas double-click both call this). No-op when nothing is loaded.
    *

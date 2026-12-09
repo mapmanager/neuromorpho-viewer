@@ -32,11 +32,14 @@ const swcTextEl = requireEl<HTMLElement>("#swc-text");
 const metaRawEl = requireEl<HTMLElement>("#meta-raw");
 const statusEl = requireEl<HTMLElement>("#status");
 const pubmedLink = requireEl<HTMLAnchorElement>("#pubmed-link");
-const catalogCountEl = requireEl<HTMLElement>("#catalog-count");
 const pmidInput = requireEl<HTMLInputElement>("#pmid");
 const fetchBtn = requireEl<HTMLButtonElement>("#fetch-pmid");
 const tableHead = requireEl<HTMLTableSectionElement>("#neuron-table thead");
 const tableBody = requireEl<HTMLTableSectionElement>("#neuron-table tbody");
+
+const themeToggle = requireEl<HTMLInputElement>("#theme-toggle");
+const VIEWER_BG_DARK = 0x0f172a;
+const VIEWER_BG_LIGHT = 0xf1f5f9;
 
 const viewer = new SwcViewer(viewerEl);
 let loadedName = "";
@@ -46,6 +49,16 @@ let selectedId: number | null = null;
 let selectAbort: AbortController | null = null;
 let sortKey: string | null = null;
 let sortDir: "asc" | "desc" = "asc";
+
+/** Apply demo + viewer background for dark (default) or light theme. */
+function applyTheme(dark: boolean): void {
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  themeToggle.checked = dark;
+  themeToggle.setAttribute("aria-checked", dark ? "true" : "false");
+  viewer.setBackground(dark ? VIEWER_BG_DARK : VIEWER_BG_LIGHT);
+}
+
+applyTheme(true);
 
 function formatQa(qa: SwcQaReport, name: string): string {
   const types = qa.typesPresent
@@ -173,11 +186,9 @@ function fillNeuronTable(): void {
     cell.textContent = "No neurons loaded.";
     empty.append(cell);
     tableBody.append(empty);
-    catalogCountEl.textContent = "Fetch a PMID to list SWCs";
     return;
   }
 
-  catalogCountEl.textContent = `${list.length} SWCs`;
   const fragment = document.createDocumentFragment();
   list.forEach((neuron, index) => {
     const row = document.createElement("tr");
@@ -327,6 +338,9 @@ pmidInput.addEventListener("keydown", (event) => {
     event.preventDefault();
     void onFetchPmid();
   }
+});
+themeToggle.addEventListener("change", () => {
+  applyTheme(themeToggle.checked);
 });
 
 renderTableHeader();
