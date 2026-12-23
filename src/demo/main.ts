@@ -281,6 +281,7 @@ async function onNeuronSelected(neuronId: number): Promise<void> {
     return;
   }
 
+  showGallery(false);
   markSelectedRow(neuronId);
   showNeuronRawJson(neuron);
   selectAbort?.abort();
@@ -356,8 +357,6 @@ const retryGallery = requireEl<HTMLButtonElement>("#retry-gallery");
 const galleryProgress = requireEl<HTMLOutputElement>("#gallery-progress");
 const toggleGallery = requireEl<HTMLButtonElement>("#toggle-gallery");
 const galleryScroll = requireEl<HTMLElement>("#gallery-scroll");
-const catalog = requireEl<HTMLElement>("#catalog");
-const main = requireEl<HTMLElement>("main");
 const galleryHost = requireEl<HTMLDivElement>("#swc-gallery");
 type GalleryState = "queued" | "loading" | "loaded" | "failed";
 let gallery: SwcGrid | undefined;
@@ -365,11 +364,9 @@ let galleryRun: AbortController | undefined;
 const galleryStates = new Map<number, GalleryState>();
 
 function showGallery(visible: boolean): void {
-  main.toggleAttribute("data-gallery", visible);
   galleryScroll.hidden = !visible;
-  catalog.hidden = visible;
   viewerEl.hidden = visible;
-  toggleGallery.textContent = visible ? "Show catalog" : "Show gallery";
+  toggleGallery.textContent = visible ? "Show single view" : "Show gallery";
 }
 
 function clearGallery(): void {
@@ -379,7 +376,7 @@ function clearGallery(): void {
   gallery = undefined;
   galleryStates.clear();
   showGallery(false);
-  toggleGallery.hidden = true;
+  toggleGallery.disabled = true;
   galleryProgress.textContent = "";
   loadGallery.textContent = "Load gallery";
   stopGallery.disabled = true;
@@ -389,7 +386,7 @@ function clearGallery(): void {
 async function downloadGallery(retry: boolean): Promise<void> {
   if (galleryRun || !neurons.length) return;
   showGallery(true);
-  toggleGallery.hidden = false;
+  toggleGallery.disabled = false;
   if (!gallery) {
     gallery = new SwcGrid(galleryHost, undefined, galleryScroll);
     for (const neuron of neurons) {

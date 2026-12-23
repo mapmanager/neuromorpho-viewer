@@ -211,12 +211,6 @@
         min-width: 0;
         min-height: 0;
       }
-      main[data-gallery] {
-        grid-template-rows: auto minmax(0, 1fr);
-      }
-      #catalog[hidden] {
-        display: none;
-      }
       #viewer-toolbar {
         display: flex;
         flex-wrap: wrap;
@@ -531,7 +525,7 @@
           <button id="load-gallery" type="button" disabled>Load gallery</button>
           <button id="stop-gallery" type="button" disabled>Stop downloads</button>
           <button id="retry-gallery" type="button" disabled>Retry failed</button>
-          <button id="toggle-gallery" type="button" hidden>Show catalog</button>
+          <button id="toggle-gallery" type="button" disabled>Show gallery</button>
           <output id="gallery-progress" role="status"></output>
         </div>
         <div id="viewer"></div>
