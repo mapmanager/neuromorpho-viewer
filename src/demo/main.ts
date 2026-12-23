@@ -12,7 +12,7 @@ import {
   neuronListLabel,
 } from "../neuromorpho/api.ts";
 import type { NeuroMorphoNeuron } from "../neuromorpho/types.ts";
-import { COMPARTMENT_LABELS, SwcViewer } from "../swc-viewer/index.ts";
+import { COMPARTMENT_LABELS, SwcGrid, SwcViewer } from "../swc-viewer/index.ts";
 import type { SwcQaReport } from "../swc-viewer/index.ts";
 
 function requireEl<T extends Element>(selector: string): T {
@@ -241,6 +241,9 @@ function markSelectedRow(neuronId: number | null): void {
 
 async function onFetchPmid(): Promise<void> {
   const pmid = pmidInput.value.trim();
+  clearGallery();
+  selectAbort?.abort();
+  loadGallery.disabled = true;
   fetchBtn.disabled = true;
   selectedId = null;
   sortKey = null;
@@ -254,6 +257,7 @@ async function onFetchPmid(): Promise<void> {
   try {
     const result = await fetchNeuronsByPmid(pmid);
     neurons = result.neurons;
+    loadGallery.disabled = neurons.length === 0;
     renderTableHeader();
     fillNeuronTable();
     const total = result.page?.totalElements ?? neurons.length;
@@ -345,3 +349,115 @@ themeToggle.addEventListener("change", () => {
 
 renderTableHeader();
 fillNeuronTable();
+
+const loadGallery = requireEl<HTMLButtonElement>("#load-gallery");
+const stopGallery = requireEl<HTMLButtonElement>("#stop-gallery");
+const retryGallery = requireEl<HTMLButtonElement>("#retry-gallery");
+const galleryProgress = requireEl<HTMLOutputElement>("#gallery-progress");
+const galleryHost = requireEl<HTMLDivElement>("#swc-gallery");
+type GalleryState = "queued" | "loading" | "loaded" | "failed";
+let gallery: SwcGrid | undefined;
+let galleryRun: AbortController | undefined;
+const galleryStates = new Map<number, GalleryState>();
+
+function clearGallery(): void {
+  galleryRun?.abort();
+  galleryRun = undefined;
+  gallery?.dispose();
+  gallery = undefined;
+  galleryStates.clear();
+  galleryProgress.textContent = "";
+  loadGallery.textContent = "Load gallery";
+  stopGallery.disabled = true;
+  retryGallery.disabled = true;
+}
+
+async function downloadGallery(retry: boolean): Promise<void> {
+  if (galleryRun || !neurons.length) return;
+  if (!gallery) {
+    gallery = new SwcGrid(galleryHost);
+    for (const neuron of neurons) {
+      const id = String(neuron.neuron_id);
+      gallery.add(id, neuron.neuron_name);
+      gallery.setStatus(id, "Queued");
+      galleryStates.set(neuron.neuron_id, "queued");
+    }
+  }
+  const grid = gallery;
+  if (retry) {
+    for (const [id, state] of galleryStates) {
+      if (state === "failed") {
+        galleryStates.set(id, "queued");
+        grid.setStatus(String(id), "Queued");
+      }
+    }
+  }
+  const run = new AbortController();
+  galleryRun = run;
+  loadGallery.disabled = true;
+  stopGallery.disabled = false;
+  retryGallery.disabled = true;
+
+  const queue = neurons.filter(neuron => galleryStates.get(neuron.neuron_id) === "queued");
+  const total = galleryStates.size;
+  const report = (suffix = "") => {
+    const states = [...galleryStates.values()];
+    const loaded = states.filter(state => state === "loaded").length;
+    const failed = states.filter(state => state === "failed").length;
+    galleryProgress.textContent = `${loaded} of ${total} SWCs loaded · ${failed} failed${suffix}`;
+  };
+
+  const worker = async () => {
+    while (queue.length && !run.signal.aborted) {
+      let next = 0;
+      let nearest = Infinity;
+      for (const [index, candidate] of queue.entries()) {
+        const distance = grid.distanceFromViewport(String(candidate.neuron_id));
+        if (distance < nearest) {
+          next = index;
+          nearest = distance;
+        }
+        if (distance === 0) break;
+      }
+      const [neuron] = queue.splice(next, 1);
+      const id = String(neuron.neuron_id);
+      galleryStates.set(neuron.neuron_id, "loading");
+      grid.setStatus(id, "Downloading…");
+      try {
+        const swc = await fetchCngSwcText(neuron, { signal: run.signal });
+        if (run.signal.aborted) break;
+        grid.load(id, swc);
+        galleryStates.set(neuron.neuron_id, "loaded");
+      } catch (error) {
+        if (run.signal.aborted) break;
+        galleryStates.set(neuron.neuron_id, "failed");
+        grid.setStatus(id, error instanceof Error ? error.message : "Download failed");
+      }
+      report();
+    }
+  };
+
+  report();
+  await Promise.all(Array.from({ length: Math.min(4, queue.length) }, worker));
+  if (galleryRun !== run) return;
+  galleryRun = undefined;
+  if (run.signal.aborted) {
+    for (const [id, state] of galleryStates) {
+      if (state === "loading") {
+        galleryStates.set(id, "queued");
+        grid.setStatus(String(id), "Paused");
+      }
+    }
+  }
+  stopGallery.disabled = true;
+  const states = [...galleryStates.values()];
+  const paused = states.includes("queued");
+  loadGallery.disabled = !paused;
+  loadGallery.textContent = paused ? "Resume downloads" : "Load gallery";
+  retryGallery.disabled = !states.includes("failed") || paused;
+  report(paused ? " · paused" : "");
+}
+
+loadGallery.addEventListener("click", () => void downloadGallery(false));
+retryGallery.addEventListener("click", () => void downloadGallery(true));
+stopGallery.addEventListener("click", () => galleryRun?.abort());
