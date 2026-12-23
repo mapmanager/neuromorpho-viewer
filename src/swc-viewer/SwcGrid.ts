@@ -34,9 +34,17 @@ export class SwcGrid {
   private readonly tiles = new Map<string, Tile>();
   private selected: string | null = null;
   private frame = 0;
+  private readonly layoutObserver = new ResizeObserver(() => this.invalidate());
 
-  /** Mount a gallery. Omit columns to let the layout respond to available width. */
-  constructor(private readonly host: HTMLElement, columns?: number) {
+  /**
+   * Mount a gallery with responsive columns by default.
+   * Supply a scroll container to clip the rendered viewports to its bounds.
+   */
+  constructor(
+    private readonly host: HTMLElement,
+    columns?: number,
+    private readonly clip?: HTMLElement
+  ) {
     if (columns !== undefined && (!Number.isInteger(columns) || columns < 1)) {
       throw new RangeError("Grid columns must be a positive integer");
     }
@@ -51,7 +59,11 @@ export class SwcGrid {
     canvas.setAttribute("aria-hidden", "true");
     this.renderer.setClearColor(0, 0);
     host.prepend(canvas);
-    this.frame = requestAnimationFrame(this.draw);
+    this.layoutObserver.observe(host);
+    if (clip) this.layoutObserver.observe(clip);
+    window.addEventListener("scroll", this.invalidate, true);
+    window.addEventListener("resize", this.invalidate);
+    this.invalidate();
   }
 
   /** Add a tile, optionally supplying morphology immediately. */
@@ -80,6 +92,7 @@ export class SwcGrid {
     });
     const controls = new OrbitControls(camera, surface);
     controls.enabled = false;
+    controls.addEventListener("change", this.invalidate);
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0f172a);
     scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 2));
@@ -88,13 +101,15 @@ export class SwcGrid {
     scene.add(light);
     this.tiles.set(id, { element, surface, message, scale, camera, controls, scene, placement, mode: "lines", hidden: new Set() });
     this.host.append(element);
+    this.invalidate();
     if (text !== undefined) this.load(id, text);
   }
 
   /** Return the vertical distance of a tile from the browser viewport in CSS pixels. */
   distanceFromViewport(id: string): number {
     const { top, bottom } = this.tile(id).surface.getBoundingClientRect();
-    return Math.max(0, top - window.innerHeight, -bottom);
+    const clip = this.clip?.getBoundingClientRect();
+    return Math.max(0, top - (clip?.bottom ?? window.innerHeight), (clip?.top ?? 0) - bottom);
   }
 
   /** Display status text for a placeholder or loaded tile. */
@@ -111,6 +126,7 @@ export class SwcGrid {
     tile.parsed = parsed;
     tile.message.textContent = "";
     this.resetView(id);
+    this.invalidate();
   }
 
   /** Activate one viewport for input, or clear selection with null. */
@@ -135,6 +151,7 @@ export class SwcGrid {
     if (tile.mode === mode) return;
     tile.mode = mode;
     this.release(tile);
+    this.invalidate();
   }
 
   /** Show or hide an SWC compartment in a tile. */
@@ -144,11 +161,13 @@ export class SwcGrid {
     else tile.hidden.add(type);
     const object = tile.model?.byType.get(type);
     if (object) object.visible = visible;
+    this.invalidate();
   }
 
   /** Toggle the micrometer scale bar for a tile. */
   setScalebarVisible(id: string, visible: boolean): void {
     this.tile(id).scale.style.display = visible ? "inline-block" : "none";
+    this.invalidate();
   }
 
   /** Fit a tile while preserving the current viewing angle. */
@@ -165,12 +184,16 @@ export class SwcGrid {
     tile.controls.dispose();
     tile.element.remove();
     this.tiles.delete(id);
+    this.invalidate();
   }
 
   /** Unmount the gallery and release the shared renderer. */
   dispose(): void {
-    cancelAnimationFrame(this.frame);
+    this.layoutObserver.disconnect();
+    window.removeEventListener("scroll", this.invalidate, true);
+    window.removeEventListener("resize", this.invalidate);
     for (const id of this.tiles.keys()) this.remove(id);
+    cancelAnimationFrame(this.frame);
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
@@ -201,6 +224,7 @@ export class SwcGrid {
     tile.camera.far = Math.max(distance * 20, 5000);
     tile.camera.updateProjectionMatrix();
     tile.controls.update();
+    this.invalidate();
   }
 
   private release(tile: Tile): void {
@@ -216,8 +240,12 @@ export class SwcGrid {
     tile.model = undefined;
   }
 
+  private invalidate = (): void => {
+    if (!this.frame) this.frame = requestAnimationFrame(this.draw);
+  };
+
   private draw = (): void => {
-    this.frame = requestAnimationFrame(this.draw);
+    this.frame = 0;
     const width = window.innerWidth;
     const height = window.innerHeight;
     const canvas = this.renderer.domElement;
@@ -225,10 +253,19 @@ export class SwcGrid {
     this.renderer.setScissorTest(false);
     this.renderer.clear();
     this.renderer.setScissorTest(true);
+    const clip = this.clip?.getBoundingClientRect();
+    const clipLeft = Math.max(0, (clip?.left ?? 0) + (this.clip?.clientLeft ?? 0));
+    const clipTop = Math.max(0, (clip?.top ?? 0) + (this.clip?.clientTop ?? 0));
+    const clipRight = Math.min(width, this.clip ? clipLeft + this.clip.clientWidth : width);
+    const clipBottom = Math.min(height, this.clip ? clipTop + this.clip.clientHeight : height);
     for (const tile of this.tiles.values()) {
       if (!tile.parsed) continue;
       const rect = tile.surface.getBoundingClientRect();
-      if (rect.bottom <= 0 || rect.top >= height || rect.right <= 0 || rect.left >= width || !rect.width || !rect.height) {
+      const left = Math.max(rect.left, clipLeft);
+      const top = Math.max(rect.top, clipTop);
+      const right = Math.min(rect.right, clipRight);
+      const bottom = Math.min(rect.bottom, clipBottom);
+      if (right <= left || bottom <= top) {
         this.release(tile);
         continue;
       }
@@ -239,11 +276,10 @@ export class SwcGrid {
         for (const [type, object] of tile.model.byType) object.visible = !tile.hidden.has(type);
         tile.scene.add(tile.model.root);
       }
-      tile.controls.update();
       tile.camera.aspect = rect.width / rect.height;
       tile.camera.updateProjectionMatrix();
       this.renderer.setViewport(rect.left, height - rect.bottom, rect.width, rect.height);
-      this.renderer.setScissor(rect.left, height - rect.bottom, rect.width, rect.height);
+      this.renderer.setScissor(left, height - bottom, right - left, bottom - top);
       this.renderer.render(tile.scene, tile.camera);
       if (tile.scale.style.display !== "none") {
         const umPerPixel = 2 * Math.tan(Math.PI / 8) * tile.camera.position.distanceTo(tile.controls.target) / rect.height;

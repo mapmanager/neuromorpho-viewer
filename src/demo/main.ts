@@ -354,11 +354,23 @@ const loadGallery = requireEl<HTMLButtonElement>("#load-gallery");
 const stopGallery = requireEl<HTMLButtonElement>("#stop-gallery");
 const retryGallery = requireEl<HTMLButtonElement>("#retry-gallery");
 const galleryProgress = requireEl<HTMLOutputElement>("#gallery-progress");
+const toggleGallery = requireEl<HTMLButtonElement>("#toggle-gallery");
+const galleryScroll = requireEl<HTMLElement>("#gallery-scroll");
+const catalog = requireEl<HTMLElement>("#catalog");
+const main = requireEl<HTMLElement>("main");
 const galleryHost = requireEl<HTMLDivElement>("#swc-gallery");
 type GalleryState = "queued" | "loading" | "loaded" | "failed";
 let gallery: SwcGrid | undefined;
 let galleryRun: AbortController | undefined;
 const galleryStates = new Map<number, GalleryState>();
+
+function showGallery(visible: boolean): void {
+  main.toggleAttribute("data-gallery", visible);
+  galleryScroll.hidden = !visible;
+  catalog.hidden = visible;
+  viewerEl.hidden = visible;
+  toggleGallery.textContent = visible ? "Show catalog" : "Show gallery";
+}
 
 function clearGallery(): void {
   galleryRun?.abort();
@@ -366,6 +378,8 @@ function clearGallery(): void {
   gallery?.dispose();
   gallery = undefined;
   galleryStates.clear();
+  showGallery(false);
+  toggleGallery.hidden = true;
   galleryProgress.textContent = "";
   loadGallery.textContent = "Load gallery";
   stopGallery.disabled = true;
@@ -374,8 +388,10 @@ function clearGallery(): void {
 
 async function downloadGallery(retry: boolean): Promise<void> {
   if (galleryRun || !neurons.length) return;
+  showGallery(true);
+  toggleGallery.hidden = false;
   if (!gallery) {
-    gallery = new SwcGrid(galleryHost);
+    gallery = new SwcGrid(galleryHost, undefined, galleryScroll);
     for (const neuron of neurons) {
       const id = String(neuron.neuron_id);
       gallery.add(id, neuron.neuron_name);
@@ -461,3 +477,5 @@ async function downloadGallery(retry: boolean): Promise<void> {
 loadGallery.addEventListener("click", () => void downloadGallery(false));
 retryGallery.addEventListener("click", () => void downloadGallery(true));
 stopGallery.addEventListener("click", () => galleryRun?.abort());
+
+toggleGallery.addEventListener("click", () => showGallery(galleryScroll.hidden));
