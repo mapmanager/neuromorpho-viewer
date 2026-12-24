@@ -91,13 +91,16 @@ let viewerStatus = "";
 let viewerStatusError = false;
 let galleryStatus = "";
 let galleryPaused = false;
+let gallery: SwcGrid | undefined;
 
 /** Apply demo + viewer background for dark (default) or light theme. */
 function applyTheme(dark: boolean): void {
   document.documentElement.dataset.theme = dark ? "dark" : "light";
   themeToggle.checked = dark;
   themeToggle.setAttribute("aria-checked", dark ? "true" : "false");
-  viewer.setBackground(dark ? VIEWER_BG_DARK : VIEWER_BG_LIGHT);
+  const background = dark ? VIEWER_BG_DARK : VIEWER_BG_LIGHT;
+  viewer.setBackground(background);
+  gallery?.setBackground(background);
 }
 
 applyTheme(true);
@@ -421,10 +424,12 @@ const stopGallery = requireEl<HTMLButtonElement>("#stop-gallery");
 const retryGallery = requireEl<HTMLButtonElement>("#retry-gallery");
 const toggleGallery = requireEl<HTMLButtonElement>("#toggle-gallery");
 const resetGalleryView = requireEl<HTMLButtonElement>("#reset-gallery-view");
+const galleryWidthControl = requireEl<HTMLLabelElement>("#gallery-width-control");
+const galleryLineWidth = requireEl<HTMLInputElement>("#gallery-line-width");
 const galleryScroll = requireEl<HTMLElement>("#gallery-scroll");
 const galleryHost = requireEl<HTMLDivElement>("#swc-gallery");
 type GalleryState = "queued" | "loading" | "loaded" | "failed";
-let gallery: SwcGrid | undefined;
+let galleryLineWidthPx = galleryLineWidth.valueAsNumber;
 let gallerySelectedId: number | null = null;
 let galleryRun: AbortController | undefined;
 const galleryStates = new Map<number, GalleryState>();
@@ -495,6 +500,7 @@ function showGallery(visible: boolean): void {
   galleryScroll.hidden = !visible;
   viewerEl.hidden = visible;
   resetGalleryView.hidden = !visible;
+  galleryWidthControl.hidden = !visible;
   toggleGallery.textContent = visible ? "Show single view" : "Show gallery";
   if (visible) {
     selectGalleryNeuron(gallerySelectedId);
@@ -535,6 +541,8 @@ async function downloadGallery(retry: boolean): Promise<void> {
         selectGalleryNeuron(id === null ? null : Number(id));
       }
     });
+    gallery.setBackground(themeToggle.checked ? VIEWER_BG_DARK : VIEWER_BG_LIGHT);
+    gallery.setLineWidth(galleryLineWidthPx);
     for (const neuron of neurons) {
       const id = String(neuron.neuron_id);
       gallery.add(id, galleryTileLabel(neuron));
@@ -636,4 +644,12 @@ stopGallery.addEventListener("click", () => galleryRun?.abort());
 toggleGallery.addEventListener("click", () => showGallery(galleryScroll.hidden));
 resetGalleryView.addEventListener("click", () => {
   if (gallerySelectedId !== null) gallery?.resetView(String(gallerySelectedId));
+});
+galleryLineWidth.addEventListener("change", () => {
+  const width = galleryLineWidth.valueAsNumber;
+  if (Number.isFinite(width)) {
+    galleryLineWidthPx = Math.max(1, Math.min(12, Math.round(width)));
+  }
+  galleryLineWidth.value = String(galleryLineWidthPx);
+  gallery?.setLineWidth(galleryLineWidthPx);
 });

@@ -1,6 +1,7 @@
 /** Independent SWC viewports drawn with a single Three.js renderer. */
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { buildNeuronSceneGroup } from "./geometry.ts";
 import { parseSwc } from "./parseSwc.ts";
 import { DEFAULT_COMPARTMENT_COLORS, type RenderMode, type SwcQaReport } from "./types.ts";
@@ -31,6 +32,8 @@ interface Tile {
 /** Responsive gallery with independent cameras and a nullable selection. */
 export class SwcGrid {
   private readonly renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+  private readonly background = new THREE.Color(0x0f172a);
+  private lineWidthPx = 2;
   private readonly tiles = new Map<string, Tile>();
   private selected: string | null = null;
   private frame = 0;
@@ -59,7 +62,6 @@ export class SwcGrid {
     const canvas = this.renderer.domElement;
     Object.assign(canvas.style, { position: "fixed", inset: "0", pointerEvents: "none" });
     canvas.setAttribute("aria-hidden", "true");
-    this.renderer.setClearColor(0, 0);
     host.prepend(canvas);
     this.layoutObserver.observe(host);
     if (clip) this.layoutObserver.observe(clip);
@@ -99,7 +101,7 @@ export class SwcGrid {
     controls.enabled = false;
     controls.addEventListener("change", this.invalidate);
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0f172a);
+    scene.background = this.background;
     scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 2));
     const light = new THREE.DirectionalLight(0xffffff, 1.5);
     light.position.set(1, 1, 2);
@@ -108,6 +110,33 @@ export class SwcGrid {
     this.host.append(element);
     this.invalidate();
     if (text !== undefined) this.load(id, text);
+  }
+
+  /**
+   * Set the background color for existing and future tile scenes.
+   * @param hex - RGB color as 0xRRGGBB.
+   */
+  setBackground(hex: number): void {
+    this.background.setHex(hex);
+    this.invalidate();
+  }
+
+  /**
+   * Set the screen-space thickness of all skeletons in the gallery.
+   * @param px - Positive line width in CSS pixels.
+   * @throws If the width is nonfinite or nonpositive.
+   */
+  setLineWidth(px: number): void {
+    if (!Number.isFinite(px) || px <= 0) throw new RangeError("Line width must be positive and finite");
+    if (px === this.lineWidthPx) return;
+    this.lineWidthPx = px;
+    for (const tile of this.tiles.values()) {
+      if (!tile.model) continue;
+      for (const object of tile.model.byType.values()) {
+        if (object instanceof LineSegments2) object.material.linewidth = px;
+      }
+    }
+    this.invalidate();
   }
 
   /** Return the vertical distance of a tile from the browser viewport in CSS pixels. */
@@ -269,6 +298,8 @@ export class SwcGrid {
     const canvas = this.renderer.domElement;
     if (canvas.width !== width || canvas.height !== height) this.renderer.setSize(width, height);
     this.renderer.setScissorTest(false);
+    // Scene renders set the WebGL clear color; reset it for the tile gaps.
+    this.renderer.setClearColor(0, 0);
     this.renderer.clear();
     this.renderer.setScissorTest(true);
     const clip = this.clip?.getBoundingClientRect();
@@ -288,7 +319,9 @@ export class SwcGrid {
         continue;
       }
       if (!tile.model) {
-        tile.model = buildNeuronSceneGroup(tile.parsed, DEFAULT_COMPARTMENT_COLORS, tile.mode, 6);
+        tile.model = buildNeuronSceneGroup(tile.parsed, DEFAULT_COMPARTMENT_COLORS, tile.mode, 6, {
+          lineWidthPx: this.lineWidthPx,
+        });
         const offset = tile.placement.micrometers;
         tile.model.root.position.set(offset?.x ?? 0, offset?.y ?? 0, 0);
         for (const [type, object] of tile.model.byType) object.visible = !tile.hidden.has(type);
