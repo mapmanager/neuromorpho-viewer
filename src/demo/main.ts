@@ -369,6 +369,16 @@ let gallery: SwcGrid | undefined;
 let gallerySelectedId: number | null = null;
 let galleryRun: AbortController | undefined;
 const galleryStates = new Map<number, GalleryState>();
+const galleryLabelColumns = NEURON_TABLE_COLUMNS.filter(
+  column => column.key === "species" || column.key === "cholinergic",
+);
+
+function galleryTileLabel(neuron: NeuroMorphoNeuron): string {
+  const values = galleryLabelColumns
+    .map(column => column.value(neuron).trim())
+    .filter(value => value && value !== "—");
+  return values.join(" | ") || neuron.neuron_name;
+}
 
 function showGallery(visible: boolean): void {
   galleryScroll.hidden = !visible;
@@ -403,7 +413,7 @@ async function downloadGallery(retry: boolean): Promise<void> {
     });
     for (const neuron of neurons) {
       const id = String(neuron.neuron_id);
-      gallery.add(id, neuron.neuron_name);
+      gallery.add(id, galleryTileLabel(neuron));
       gallery.setStatus(id, "Queued");
       galleryStates.set(neuron.neuron_id, "queued");
     }
