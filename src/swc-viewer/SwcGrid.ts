@@ -39,11 +39,13 @@ export class SwcGrid {
   /**
    * Mount a gallery with responsive columns by default.
    * Supply a scroll container to clip the rendered viewports to its bounds.
+   * @param onTileSelection Optional callback for selection via tile input.
    */
   constructor(
     private readonly host: HTMLElement,
     columns?: number,
-    private readonly clip?: HTMLElement
+    private readonly clip?: HTMLElement,
+    private readonly onTileSelection?: (id: string | null) => void
   ) {
     if (columns !== undefined && (!Number.isInteger(columns) || columns < 1)) {
       throw new RangeError("Grid columns must be a positive integer");
@@ -85,10 +87,10 @@ export class SwcGrid {
     element.append(scale);
     const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 20000);
     camera.position.z = 300;
-    surface.addEventListener("pointerdown", () => this.select(id), { capture: true });
+    surface.addEventListener("pointerdown", () => this.selectFromInput(id), { capture: true });
     surface.addEventListener("keydown", event => {
-      if (event.key === "Enter") this.select(id);
-      if (event.key === "Escape") this.select(null);
+      if (event.key === "Enter") this.selectFromInput(id);
+      if (event.key === "Escape") this.selectFromInput(null);
     });
     const controls = new OrbitControls(camera, surface);
     controls.enabled = false;
@@ -129,8 +131,11 @@ export class SwcGrid {
     this.invalidate();
   }
 
-  /** Activate one viewport for input, or clear selection with null. */
-  select(id: string | null): void {
+  /**
+   * Activate one viewport for input, or clear selection with null.
+   * @param reveal Scroll the selected tile into view when true.
+   */
+  select(id: string | null, reveal = false): void {
     if (id !== null) this.tile(id);
     if (this.selected !== null) {
       const old = this.tile(this.selected);
@@ -142,7 +147,13 @@ export class SwcGrid {
       const tile = this.tile(id);
       tile.controls.enabled = true;
       tile.element.style.outline = "2px solid #38bdf8";
+      if (reveal) tile.element.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
+  }
+
+  private selectFromInput(id: string | null): void {
+    this.select(id);
+    this.onTileSelection?.(id);
   }
 
   /** Change the branch geometry for an individual tile. */

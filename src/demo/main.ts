@@ -231,11 +231,13 @@ function fillNeuronTable(): void {
   tableBody.append(fragment);
 }
 
-function markSelectedRow(neuronId: number | null): void {
+function markSelectedRow(neuronId: number | null, reveal = false): void {
   selectedId = neuronId;
   for (const row of tableBody.querySelectorAll("tr[data-neuron-id]")) {
     if (!(row instanceof HTMLTableRowElement)) continue;
-    row.classList.toggle("selected", Number(row.dataset.neuronId) === neuronId);
+    const selected = Number(row.dataset.neuronId) === neuronId;
+    row.classList.toggle("selected", selected);
+    if (selected && reveal) row.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 }
 
@@ -281,8 +283,12 @@ async function onNeuronSelected(neuronId: number): Promise<void> {
     return;
   }
 
-  showGallery(false);
   markSelectedRow(neuronId);
+  if (!galleryScroll.hidden && gallery) {
+    gallerySelectedId = neuronId;
+    gallery.select(String(neuronId), true);
+    return;
+  }
   showNeuronRawJson(neuron);
   selectAbort?.abort();
   selectAbort = new AbortController();
@@ -360,6 +366,7 @@ const galleryScroll = requireEl<HTMLElement>("#gallery-scroll");
 const galleryHost = requireEl<HTMLDivElement>("#swc-gallery");
 type GalleryState = "queued" | "loading" | "loaded" | "failed";
 let gallery: SwcGrid | undefined;
+let gallerySelectedId: number | null = null;
 let galleryRun: AbortController | undefined;
 const galleryStates = new Map<number, GalleryState>();
 
@@ -367,6 +374,7 @@ function showGallery(visible: boolean): void {
   galleryScroll.hidden = !visible;
   viewerEl.hidden = visible;
   toggleGallery.textContent = visible ? "Show single view" : "Show gallery";
+  if (visible) markSelectedRow(gallerySelectedId, true);
 }
 
 function clearGallery(): void {
@@ -374,6 +382,7 @@ function clearGallery(): void {
   galleryRun = undefined;
   gallery?.dispose();
   gallery = undefined;
+  gallerySelectedId = null;
   galleryStates.clear();
   showGallery(false);
   toggleGallery.disabled = true;
@@ -388,7 +397,10 @@ async function downloadGallery(retry: boolean): Promise<void> {
   showGallery(true);
   toggleGallery.disabled = false;
   if (!gallery) {
-    gallery = new SwcGrid(galleryHost, undefined, galleryScroll);
+    gallery = new SwcGrid(galleryHost, undefined, galleryScroll, id => {
+      gallerySelectedId = id === null ? null : Number(id);
+      markSelectedRow(gallerySelectedId, true);
+    });
     for (const neuron of neurons) {
       const id = String(neuron.neuron_id);
       gallery.add(id, neuron.neuron_name);
