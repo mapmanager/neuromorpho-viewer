@@ -80,8 +80,7 @@ const VIEWER_BG_DARK = 0x0f172a;
 const VIEWER_BG_LIGHT = 0xf1f5f9;
 
 const viewer = new SwcViewer(viewerEl);
-let loadedName = "";
-let lastQa: SwcQaReport | null = null;
+let singleSwc: { id: number; text: string; analysis: string } | undefined;
 let neurons: NeuroMorphoNeuron[] = [];
 let selectedId: number | null = null;
 let selectAbort: AbortController | null = null;
@@ -170,11 +169,9 @@ function clearSwcText(message = "No morphology loaded."): void {
 function applySwcText(text: string, name: string): void {
   // Preserve viewer display state (tubes/lines, line width, scale bar, chrome).
   // loadSwcText rebuilds geometry and fits the camera to the new structure.
-  lastQa = viewer.loadSwcText(text);
-  loadedName = name;
-  writeSingleMetadata(qaEl, formatQa(lastQa, loadedName));
-  writeSingleMetadata(swcTextEl, text);
-  if (galleryScroll.hidden) localAnalysisDetails.open = true;
+  qaEl.textContent = formatQa(viewer.loadSwcText(text), name);
+  swcTextEl.textContent = text;
+  localAnalysisDetails.open = true;
 }
 
 function sortedNeurons(): NeuroMorphoNeuron[] {
@@ -302,11 +299,14 @@ function markSelectedRow(neuronId: number | null, reveal = false): void {
 
 async function onFetchPmid(): Promise<void> {
   const pmid = pmidInput.value.trim();
-  clearGallery();
   selectAbort?.abort();
+  metadataAbort?.abort();
+  singleSwc = undefined;
+  viewerEl.style.visibility = "hidden";
   loadGallery.disabled = true;
   fetchBtn.disabled = true;
   markSelectedRow(null);
+  clearGallery();
   sortKey = null;
   sortDir = "asc";
   setStatus(`Fetching PMID ${pmid}…`);
@@ -337,45 +337,40 @@ async function onFetchPmid(): Promise<void> {
   }
 }
 
-async function onNeuronSelected(neuronId: number): Promise<void> {
-  const neuron = neurons.find((item) => item.neuron_id === neuronId);
-  if (!neuron) {
-    setStatus(`Neuron id ${neuronId} not in current list.`, true);
-    return;
-  }
-
-  markSelectedRow(neuronId);
-  if (!galleryScroll.hidden && gallery) {
-    gallery.select(String(neuronId), true);
-    selectGalleryNeuron(neuronId);
-    return;
-  }
-  showNeuronRawJson(neuron);
+async function showSelectedSwc(): Promise<void> {
   selectAbort?.abort();
+  const neuron = neurons.find(item => item.neuron_id === selectedId);
+  viewerEl.style.visibility = "hidden";
+  if (!neuron) {
+    clearSwcText("Select a catalog neuron.");
+    qaEl.textContent = "Select a catalog neuron.";
+    setStatus("Select a catalog neuron.");
+    return;
+  }
+  if (singleSwc?.id === neuron.neuron_id) {
+    swcTextEl.textContent = singleSwc.text;
+    qaEl.textContent = singleSwc.analysis;
+    viewerEl.style.visibility = "";
+    setStatus("SWC loaded");
+    return;
+  }
   selectAbort = new AbortController();
   const { signal } = selectAbort;
-  morphometryEl.textContent = "Loading Morphometry…";
+  clearSwcText("Loading SWC…");
+  qaEl.textContent = "Loading SWC…";
   setStatus("Loading SWC…");
-  const swcPromise = fetchCngSwcText(neuron, { signal });
-  const morphPromise = fetchMorphometryById(neuron.neuron_id, { signal });
   try {
-    const text = await swcPromise;
+    const text = gallerySwcs.get(neuron.neuron_id)?.text ?? await fetchCngSwcText(neuron, { signal });
     if (signal.aborted) return;
     applySwcText(text, `${neuron.neuron_name}.CNG.swc`);
+    singleSwc = { id: neuron.neuron_id, text, analysis: qaEl.textContent ?? "" };
+    viewerEl.style.visibility = "";
     setStatus("SWC loaded");
   } catch (error) {
     if (signal.aborted) return;
+    clearSwcText("SWC unavailable for this selection.");
+    qaEl.textContent = "SWC unavailable for this selection.";
     setStatus(error instanceof Error ? error.message : String(error), true);
-  }
-  try {
-    const morphometry = await morphPromise;
-    if (signal.aborted) return;
-    writeSingleMetadata(morphometryEl, formatMorphometry(morphometry));
-    if (galleryScroll.hidden) morphometryDetails.open = true;
-  } catch {
-    if (signal.aborted) return;
-    writeSingleMetadata(morphometryEl, "Morphometry unavailable for this selection.");
-    if (galleryScroll.hidden) morphometryDetails.open = false;
   }
 }
 
@@ -400,7 +395,7 @@ tableBody.addEventListener("click", (event) => {
   if (!(row instanceof HTMLTableRowElement)) return;
   const id = Number(row.dataset.neuronId);
   if (!Number.isFinite(id) || id <= 0) return;
-  void onNeuronSelected(id);
+  selectNeuron(id);
 });
 
 fetchBtn.addEventListener("click", () => {
@@ -424,20 +419,16 @@ const stopGallery = requireEl<HTMLButtonElement>("#stop-gallery");
 const retryGallery = requireEl<HTMLButtonElement>("#retry-gallery");
 const toggleGallery = requireEl<HTMLButtonElement>("#toggle-gallery");
 const resetGalleryView = requireEl<HTMLButtonElement>("#reset-gallery-view");
-const galleryWidthControl = requireEl<HTMLLabelElement>("#gallery-width-control");
+const viewerToolbar = requireEl<HTMLElement>("#viewer-toolbar");
 const galleryLineWidth = requireEl<HTMLInputElement>("#gallery-line-width");
 const galleryScroll = requireEl<HTMLElement>("#gallery-scroll");
 const galleryHost = requireEl<HTMLDivElement>("#swc-gallery");
 type GalleryState = "queued" | "loading" | "loaded" | "failed";
 let galleryLineWidthPx = galleryLineWidth.valueAsNumber;
-let gallerySelectedId: number | null = null;
 let galleryRun: AbortController | undefined;
 const galleryStates = new Map<number, GalleryState>();
 const gallerySwcs = new Map<number, { text: string; analysis: string }>();
-let galleryMetadataAbort: AbortController | undefined;
-const metadataFields = [metaRawEl, morphometryEl, swcTextEl, qaEl];
-const singleMetadata = new Map<HTMLElement, string>();
-let singleSelectedId: number | null = null;
+let metadataAbort: AbortController | undefined;
 const galleryLabelColumns = NEURON_TABLE_COLUMNS.filter(
   column => column.key === "species" || column.key === "cholinergic",
 );
@@ -449,14 +440,9 @@ function galleryTileLabel(neuron: NeuroMorphoNeuron): string {
   return values.join(" | ") || neuron.neuron_name;
 }
 
-function writeSingleMetadata(field: HTMLElement, value: string): void {
-  if (galleryScroll.hidden) field.textContent = value;
-  else singleMetadata.set(field, value);
-}
-
 function updateGallerySwcMetadata(): void {
   if (galleryScroll.hidden) return;
-  const id = gallerySelectedId;
+  const id = selectedId;
   const swc = id === null ? undefined : gallerySwcs.get(id);
   const state = id === null ? undefined : galleryStates.get(id);
   const message = id === null ? "Select a gallery tile."
@@ -470,20 +456,26 @@ function updateGallerySwcMetadata(): void {
   resetGalleryView.disabled = !swc;
 }
 
-function selectGalleryNeuron(id: number | null): void {
-  gallerySelectedId = id;
-  markSelectedRow(id, true);
-  updateGallerySwcMetadata();
-  galleryMetadataAbort?.abort();
+function selectNeuron(id: number | null, revealRow = false): void {
+  const changed = selectedId !== id;
+  markSelectedRow(id, revealRow);
+  gallery?.select(id === null ? null : String(id), !galleryScroll.hidden && !revealRow);
+  if (galleryScroll.hidden) void showSelectedSwc();
+  else updateGallerySwcMetadata();
+  if (!changed) return;
+
+  metadataAbort?.abort();
   const neuron = neurons.find(item => item.neuron_id === id);
   showNeuronRawJson(neuron ?? null);
-  morphometryEl.textContent = neuron ? "Loading Morphometry…" : "Select a gallery tile.";
+  morphometryEl.textContent = neuron ? "Loading Morphometry…" : "Select a catalog row or gallery tile.";
   if (!neuron) return;
 
-  const { signal } = (galleryMetadataAbort = new AbortController());
+  const { signal } = (metadataAbort = new AbortController());
   void fetchMorphometryById(neuron.neuron_id, { signal }).then(
     morphometry => {
-      if (!signal.aborted) morphometryEl.textContent = formatMorphometry(morphometry);
+      if (signal.aborted) return;
+      morphometryEl.textContent = formatMorphometry(morphometry);
+      if (galleryScroll.hidden) morphometryDetails.open = true;
     },
     () => {
       if (!signal.aborted) morphometryEl.textContent = "Morphometry unavailable for this selection.";
@@ -493,23 +485,17 @@ function selectGalleryNeuron(id: number | null): void {
 
 function showGallery(visible: boolean): void {
   if (visible === !galleryScroll.hidden) return;
-  if (visible) {
-    singleSelectedId = selectedId;
-    for (const field of metadataFields) singleMetadata.set(field, field.textContent ?? "");
-  }
   galleryScroll.hidden = !visible;
   viewerEl.hidden = visible;
-  resetGalleryView.hidden = !visible;
-  galleryWidthControl.hidden = !visible;
+  viewerToolbar.hidden = !visible;
   toggleGallery.textContent = visible ? "Show single view" : "Show gallery";
   if (visible) {
-    selectGalleryNeuron(gallerySelectedId);
+    selectAbort?.abort();
+    if (selectedId !== null) gallery?.select(String(selectedId), true);
+    updateGallerySwcMetadata();
   } else {
-    galleryMetadataAbort?.abort();
-    for (const [field, value] of singleMetadata) field.textContent = value;
-    singleMetadata.clear();
-    markSelectedRow(singleSelectedId);
     resetGalleryView.disabled = true;
+    void showSelectedSwc();
   }
   renderStatus();
 }
@@ -519,7 +505,6 @@ function clearGallery(): void {
   galleryRun = undefined;
   gallery?.dispose();
   gallery = undefined;
-  gallerySelectedId = null;
   galleryStates.clear();
   gallerySwcs.clear();
   showGallery(false);
@@ -533,13 +518,10 @@ function clearGallery(): void {
 
 async function downloadGallery(retry: boolean): Promise<void> {
   if (galleryRun || !neurons.length) return;
-  showGallery(true);
   toggleGallery.disabled = false;
   if (!gallery) {
     gallery = new SwcGrid(galleryHost, undefined, galleryScroll, id => {
-      if (id === null || Number(id) !== gallerySelectedId) {
-        selectGalleryNeuron(id === null ? null : Number(id));
-      }
+      if (id === null || Number(id) !== selectedId) selectNeuron(id === null ? null : Number(id), true);
     });
     gallery.setBackground(themeToggle.checked ? VIEWER_BG_DARK : VIEWER_BG_LIGHT);
     gallery.setLineWidth(galleryLineWidthPx);
@@ -550,6 +532,7 @@ async function downloadGallery(retry: boolean): Promise<void> {
       galleryStates.set(neuron.neuron_id, "queued");
     }
   }
+  showGallery(true);
   const grid = gallery;
   if (retry) {
     for (const [id, state] of galleryStates) {
@@ -593,9 +576,10 @@ async function downloadGallery(retry: boolean): Promise<void> {
       const id = String(neuron.neuron_id);
       galleryStates.set(neuron.neuron_id, "loading");
       grid.setStatus(id, "Downloading…");
-      if (gallerySelectedId === neuron.neuron_id) updateGallerySwcMetadata();
+      if (selectedId === neuron.neuron_id) updateGallerySwcMetadata();
       try {
-        const swc = await fetchCngSwcText(neuron, { signal: run.signal });
+        const swc = singleSwc?.id === neuron.neuron_id
+          ? singleSwc.text : await fetchCngSwcText(neuron, { signal: run.signal });
         if (run.signal.aborted) break;
         const qa = grid.load(id, swc);
         gallerySwcs.set(neuron.neuron_id, {
@@ -608,7 +592,7 @@ async function downloadGallery(retry: boolean): Promise<void> {
         galleryStates.set(neuron.neuron_id, "failed");
         grid.setStatus(id, error instanceof Error ? error.message : "Download failed");
       }
-      if (gallerySelectedId === neuron.neuron_id) updateGallerySwcMetadata();
+      if (selectedId === neuron.neuron_id) updateGallerySwcMetadata();
       report();
     }
   };
@@ -643,7 +627,7 @@ stopGallery.addEventListener("click", () => galleryRun?.abort());
 
 toggleGallery.addEventListener("click", () => showGallery(galleryScroll.hidden));
 resetGalleryView.addEventListener("click", () => {
-  if (gallerySelectedId !== null) gallery?.resetView(String(gallerySelectedId));
+  if (selectedId !== null) gallery?.resetView(String(selectedId));
 });
 galleryLineWidth.addEventListener("change", () => {
   const width = galleryLineWidth.valueAsNumber;
