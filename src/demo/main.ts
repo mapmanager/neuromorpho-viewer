@@ -22,6 +22,43 @@ function requireEl<T extends Element>(selector: string): T {
 }
 
 const viewerEl = requireEl<HTMLElement>("#viewer");
+const appBody = requireEl<HTMLElement>("#app-body");
+const sidebar = requireEl<HTMLElement>("#sidebar");
+const sidebarDivider = requireEl<HTMLElement>("#sidebar-divider");
+
+function resizeSidebar(width: number): void {
+  const clampedWidth = Math.max(0, Math.min(width, appBody.clientWidth * 0.75));
+  appBody.style.setProperty("--sidebar-width", `${clampedWidth}px`);
+  sidebar.hidden = clampedWidth === 0;
+}
+
+let dividerGrabOffset = 0;
+sidebarDivider.addEventListener("pointerdown", event => {
+  if (!event.isPrimary || event.button !== 0) return;
+  dividerGrabOffset = event.clientX - sidebarDivider.getBoundingClientRect().left;
+  sidebarDivider.setPointerCapture(event.pointerId);
+});
+sidebarDivider.addEventListener("pointermove", event => {
+  if (!sidebarDivider.hasPointerCapture(event.pointerId)) return;
+  resizeSidebar(event.clientX - appBody.getBoundingClientRect().left - dividerGrabOffset);
+});
+sidebarDivider.addEventListener("keydown", event => {
+  const width = sidebar.getBoundingClientRect().width;
+  switch (event.key) {
+    case "ArrowLeft": resizeSidebar(width - 24); break;
+    case "ArrowRight": resizeSidebar(width + 24); break;
+    case "Home": resizeSidebar(0); break;
+    case "End": resizeSidebar(appBody.clientWidth); break;
+    default: return;
+  }
+  event.preventDefault();
+});
+const sidebarSizeObserver = new ResizeObserver(() => {
+  const percent = appBody.clientWidth ? sidebar.getBoundingClientRect().width / appBody.clientWidth * 100 : 0;
+  sidebarDivider.setAttribute("aria-valuenow", String(Math.round(percent)));
+});
+sidebarSizeObserver.observe(appBody);
+sidebarSizeObserver.observe(sidebar);
 // Local Open SWC file input — restore with #file in index.html when re-enabled.
 // const fileInput = requireEl<HTMLInputElement>("#file");
 const qaEl = requireEl<HTMLElement>("#qa");
