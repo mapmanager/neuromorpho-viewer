@@ -219,7 +219,7 @@
       main {
         grid-column: 3;
         display: grid;
-        grid-template-rows: minmax(160px, 32vh) auto minmax(0, 1fr);
+        grid-template-rows: minmax(160px, 32vh) auto minmax(0, 1fr) auto;
         min-width: 0;
         min-height: 0;
       }
@@ -419,17 +419,38 @@
       .hint ul {
         padding-left: 1.25rem;
       }
-      .status {
+      #viewer-footer {
+        grid-row: 4;
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+        gap: 0.5rem;
+        padding: 0.2rem 0.5rem;
+        border-top: 1px solid var(--border);
+        background: var(--bg-elevated);
         font-size: 0.75rem;
-        color: var(--status);
-        margin: 0;
+        line-height: 1.2;
+      }
+      #viewer-footer > * {
         min-height: 1.2em;
-        line-height: 1.2em;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
       }
-      .status.error {
+      #selected-neuron {
+        color: var(--fg-muted);
+      }
+      #selected-neuron:empty + #status {
+        grid-column: 1 / -1;
+        grid-row: 1;
+      }
+      #selected-neuron:empty {
+        display: none;
+      }
+      #status {
+        color: var(--status);
+        text-align: right;
+      }
+      #status.error {
         color: var(--status-error);
       }
       #pubmed-link {
@@ -502,7 +523,6 @@
                 <button id="fetch-pmid" type="button">Fetch</button>
               </span>
             </label>
-            <p id="status" class="status" aria-live="polite"></p>
             <a id="pubmed-link" href="#" target="_blank" rel="noopener noreferrer" hidden></a>
             <!-- Local file open (restore later with #file handler in src/demo/main.ts):
             <input id="file" type="file" accept=".swc,.CNG.swc,text/plain" aria-label="Open SWC file" />
@@ -553,12 +573,15 @@
           <button id="retry-gallery" type="button" disabled>Retry failed</button>
           <button id="toggle-gallery" type="button" disabled>Show gallery</button>
           <button id="reset-gallery-view" type="button" hidden disabled>Reset view</button>
-          <output id="gallery-progress" role="status"></output>
         </div>
         <div id="viewer"></div>
         <section id="gallery-scroll" aria-label="SWC gallery" hidden>
           <div id="swc-gallery"></div>
         </section>
+        <footer id="viewer-footer">
+          <span id="selected-neuron"></span>
+          <output id="status" role="status"></output>
+        </footer>
       </main>
     </div>
 

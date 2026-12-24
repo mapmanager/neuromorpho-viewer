@@ -68,6 +68,7 @@ const localAnalysisDetails = requireEl<HTMLDetailsElement>("#local-analysis-deta
 const swcTextEl = requireEl<HTMLElement>("#swc-text");
 const metaRawEl = requireEl<HTMLElement>("#meta-raw");
 const statusEl = requireEl<HTMLElement>("#status");
+const selectedNeuronEl = requireEl<HTMLElement>("#selected-neuron");
 const pubmedLink = requireEl<HTMLAnchorElement>("#pubmed-link");
 const pmidInput = requireEl<HTMLInputElement>("#pmid");
 const fetchBtn = requireEl<HTMLButtonElement>("#fetch-pmid");
@@ -86,6 +87,10 @@ let selectedId: number | null = null;
 let selectAbort: AbortController | null = null;
 let sortKey: string | null = null;
 let sortDir: "asc" | "desc" = "asc";
+let viewerStatus = "";
+let viewerStatusError = false;
+let galleryStatus = "";
+let galleryPaused = false;
 
 /** Apply demo + viewer background for dark (default) or light theme. */
 function applyTheme(dark: boolean): void {
@@ -117,9 +122,20 @@ function formatQa(qa: SwcQaReport, name: string): string {
 }
 
 function setStatus(message: string, isError = false): void {
+  viewerStatus = message;
+  viewerStatusError = isError;
+  renderStatus();
+}
+
+function renderStatus(): void {
+  const inGallery = !galleryScroll.hidden;
+  const progress = inGallery || galleryRun || galleryPaused ? galleryStatus : "";
+  const isError = !inGallery && viewerStatusError;
+  const message = isError && progress ? `${viewerStatus} · ${progress}` : progress || viewerStatus;
+  statusEl.classList.toggle("error", isError);
+  if (statusEl.textContent === message) return;
   statusEl.textContent = message;
   statusEl.title = message;
-  statusEl.classList.toggle("error", isError);
 }
 
 /** Show or hide a PubMed deep link for the fetched PMID. */
@@ -270,6 +286,9 @@ function fillNeuronTable(): void {
 
 function markSelectedRow(neuronId: number | null, reveal = false): void {
   selectedId = neuronId;
+  const name = neurons.find(neuron => neuron.neuron_id === neuronId)?.neuron_name ?? "";
+  selectedNeuronEl.textContent = name;
+  selectedNeuronEl.title = name;
   for (const row of tableBody.querySelectorAll("tr[data-neuron-id]")) {
     if (!(row instanceof HTMLTableRowElement)) continue;
     const selected = Number(row.dataset.neuronId) === neuronId;
@@ -284,10 +303,10 @@ async function onFetchPmid(): Promise<void> {
   selectAbort?.abort();
   loadGallery.disabled = true;
   fetchBtn.disabled = true;
-  selectedId = null;
+  markSelectedRow(null);
   sortKey = null;
   sortDir = "asc";
-  setStatus(`Fetching reference_pmid:${pmid}…`);
+  setStatus(`Fetching PMID ${pmid}…`);
   setPubmedLink(null);
   showNeuronRawJson(null);
   clearMorphometry("Select a catalog neuron to load NeuroMorpho Measurements.");
@@ -300,7 +319,9 @@ async function onFetchPmid(): Promise<void> {
     renderTableHeader();
     fillNeuronTable();
     const total = result.page?.totalElements ?? neurons.length;
-    setStatus(`Loaded ${neurons.length} neurons (totalElements=${total}).`);
+    setStatus(total === neurons.length
+      ? `${total} neurons found`
+      : `${neurons.length} of ${total} neurons listed`);
     setPubmedLink(pmid);
   } catch (error) {
     neurons = [];
@@ -331,14 +352,14 @@ async function onNeuronSelected(neuronId: number): Promise<void> {
   selectAbort = new AbortController();
   const { signal } = selectAbort;
   morphometryEl.textContent = "Loading Morphometry…";
-  setStatus(`Loading ${neuron.neuron_name}…`);
+  setStatus("Loading SWC…");
   const swcPromise = fetchCngSwcText(neuron, { signal });
   const morphPromise = fetchMorphometryById(neuron.neuron_id, { signal });
   try {
     const text = await swcPromise;
     if (signal.aborted) return;
     applySwcText(text, `${neuron.neuron_name}.CNG.swc`);
-    setStatus(`Loaded ${neuron.neuron_name}`);
+    setStatus("SWC loaded");
   } catch (error) {
     if (signal.aborted) return;
     setStatus(error instanceof Error ? error.message : String(error), true);
@@ -398,7 +419,6 @@ fillNeuronTable();
 const loadGallery = requireEl<HTMLButtonElement>("#load-gallery");
 const stopGallery = requireEl<HTMLButtonElement>("#stop-gallery");
 const retryGallery = requireEl<HTMLButtonElement>("#retry-gallery");
-const galleryProgress = requireEl<HTMLOutputElement>("#gallery-progress");
 const toggleGallery = requireEl<HTMLButtonElement>("#toggle-gallery");
 const resetGalleryView = requireEl<HTMLButtonElement>("#reset-gallery-view");
 const galleryScroll = requireEl<HTMLElement>("#gallery-scroll");
@@ -485,6 +505,7 @@ function showGallery(visible: boolean): void {
     markSelectedRow(singleSelectedId);
     resetGalleryView.disabled = true;
   }
+  renderStatus();
 }
 
 function clearGallery(): void {
@@ -497,7 +518,8 @@ function clearGallery(): void {
   gallerySwcs.clear();
   showGallery(false);
   toggleGallery.disabled = true;
-  galleryProgress.textContent = "";
+  galleryStatus = "";
+  galleryPaused = false;
   loadGallery.textContent = "Load gallery";
   stopGallery.disabled = true;
   retryGallery.disabled = true;
@@ -537,11 +559,14 @@ async function downloadGallery(retry: boolean): Promise<void> {
 
   const queue = neurons.filter(neuron => galleryStates.get(neuron.neuron_id) === "queued");
   const total = galleryStates.size;
-  const report = (suffix = "") => {
+  const report = () => {
     const states = [...galleryStates.values()];
     const loaded = states.filter(state => state === "loaded").length;
     const failed = states.filter(state => state === "failed").length;
-    galleryProgress.textContent = `${loaded} of ${total} SWCs loaded · ${failed} failed${suffix}`;
+    const failures = failed ? ` · ${failed} failed` : "";
+    const paused = galleryPaused ? " · paused" : "";
+    galleryStatus = `${loaded} of ${total} SWCs loaded${failures}${paused}`;
+    renderStatus();
   };
 
   const worker = async () => {
@@ -580,6 +605,7 @@ async function downloadGallery(retry: boolean): Promise<void> {
     }
   };
 
+  galleryPaused = false;
   report();
   updateGallerySwcMetadata();
   await Promise.all(Array.from({ length: Math.min(4, queue.length) }, worker));
@@ -595,11 +621,11 @@ async function downloadGallery(retry: boolean): Promise<void> {
   }
   stopGallery.disabled = true;
   const states = [...galleryStates.values()];
-  const paused = states.includes("queued");
-  loadGallery.disabled = !paused;
-  loadGallery.textContent = paused ? "Resume downloads" : "Load gallery";
-  retryGallery.disabled = !states.includes("failed") || paused;
-  report(paused ? " · paused" : "");
+  galleryPaused = states.includes("queued");
+  loadGallery.disabled = !galleryPaused;
+  loadGallery.textContent = galleryPaused ? "Resume downloads" : "Load gallery";
+  retryGallery.disabled = !states.includes("failed") || galleryPaused;
+  report();
   updateGallerySwcMetadata();
 }
 
