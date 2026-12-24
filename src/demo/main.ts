@@ -79,7 +79,7 @@ const themeToggle = requireEl<HTMLInputElement>("#theme-toggle");
 const VIEWER_BG_DARK = 0x0f172a;
 const VIEWER_BG_LIGHT = 0xf1f5f9;
 
-const viewer = new SwcViewer(viewerEl);
+const viewer = new SwcViewer(viewerEl, { renderMode: "lines", lineWidthPx: 2 });
 let singleSwc: { id: number; text: string; analysis: string } | undefined;
 let neurons: NeuroMorphoNeuron[] = [];
 let selectedId: number | null = null;
