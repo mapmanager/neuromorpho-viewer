@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { buildNeuronSceneGroup } from "./geometry.ts";
 import { parseSwc } from "./parseSwc.ts";
-import { DEFAULT_COMPARTMENT_COLORS, type RenderMode } from "./types.ts";
+import { DEFAULT_COMPARTMENT_COLORS, type RenderMode, type SwcQaReport } from "./types.ts";
 
 /** Grid placement and independent offsets in CSS pixels and SWC micrometers. */
 export interface SwcGridPlacement {
@@ -88,6 +88,9 @@ export class SwcGrid {
     const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 20000);
     camera.position.z = 300;
     surface.addEventListener("pointerdown", () => this.selectFromInput(id), { capture: true });
+    surface.addEventListener("dblclick", () => {
+      if (this.selected === id) this.resetView(id);
+    });
     surface.addEventListener("keydown", event => {
       if (event.key === "Enter") this.selectFromInput(id);
       if (event.key === "Escape") this.selectFromInput(null);
@@ -119,8 +122,11 @@ export class SwcGrid {
     this.tile(id).message.textContent = message;
   }
 
-  /** Parse an SWC and initialize its framing. Geometry is built when visible. */
-  load(id: string, text: string): void {
+  /**
+   * Parse an SWC and initialize its framing. Geometry is built when visible.
+   * @returns The QA report for the loaded morphology.
+   */
+  load(id: string, text: string): SwcQaReport {
     const tile = this.tile(id);
     const parsed = parseSwc(text);
     if (!parsed.nodes.size) throw new Error("SWC contains no valid nodes");
@@ -129,6 +135,7 @@ export class SwcGrid {
     tile.message.textContent = "";
     this.resetView(id);
     this.invalidate();
+    return parsed.qa;
   }
 
   /**

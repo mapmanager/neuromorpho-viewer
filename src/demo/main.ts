@@ -153,9 +153,9 @@ function applySwcText(text: string, name: string): void {
   // loadSwcText rebuilds geometry and fits the camera to the new structure.
   lastQa = viewer.loadSwcText(text);
   loadedName = name;
-  qaEl.textContent = formatQa(lastQa, loadedName);
-  swcTextEl.textContent = text;
-  localAnalysisDetails.open = true;
+  writeSingleMetadata(qaEl, formatQa(lastQa, loadedName));
+  writeSingleMetadata(swcTextEl, text);
+  if (galleryScroll.hidden) localAnalysisDetails.open = true;
 }
 
 function sortedNeurons(): NeuroMorphoNeuron[] {
@@ -322,8 +322,8 @@ async function onNeuronSelected(neuronId: number): Promise<void> {
 
   markSelectedRow(neuronId);
   if (!galleryScroll.hidden && gallery) {
-    gallerySelectedId = neuronId;
     gallery.select(String(neuronId), true);
+    selectGalleryNeuron(neuronId);
     return;
   }
   showNeuronRawJson(neuron);
@@ -346,11 +346,12 @@ async function onNeuronSelected(neuronId: number): Promise<void> {
   try {
     const morphometry = await morphPromise;
     if (signal.aborted) return;
-    morphometryEl.textContent = formatMorphometry(morphometry);
-    morphometryDetails.open = true;
+    writeSingleMetadata(morphometryEl, formatMorphometry(morphometry));
+    if (galleryScroll.hidden) morphometryDetails.open = true;
   } catch {
     if (signal.aborted) return;
-    clearMorphometry("Morphometry unavailable for this selection.");
+    writeSingleMetadata(morphometryEl, "Morphometry unavailable for this selection.");
+    if (galleryScroll.hidden) morphometryDetails.open = false;
   }
 }
 
@@ -399,6 +400,7 @@ const stopGallery = requireEl<HTMLButtonElement>("#stop-gallery");
 const retryGallery = requireEl<HTMLButtonElement>("#retry-gallery");
 const galleryProgress = requireEl<HTMLOutputElement>("#gallery-progress");
 const toggleGallery = requireEl<HTMLButtonElement>("#toggle-gallery");
+const resetGalleryView = requireEl<HTMLButtonElement>("#reset-gallery-view");
 const galleryScroll = requireEl<HTMLElement>("#gallery-scroll");
 const galleryHost = requireEl<HTMLDivElement>("#swc-gallery");
 type GalleryState = "queued" | "loading" | "loaded" | "failed";
@@ -406,6 +408,11 @@ let gallery: SwcGrid | undefined;
 let gallerySelectedId: number | null = null;
 let galleryRun: AbortController | undefined;
 const galleryStates = new Map<number, GalleryState>();
+const gallerySwcs = new Map<number, { text: string; analysis: string }>();
+let galleryMetadataAbort: AbortController | undefined;
+const metadataFields = [metaRawEl, morphometryEl, swcTextEl, qaEl];
+const singleMetadata = new Map<HTMLElement, string>();
+let singleSelectedId: number | null = null;
 const galleryLabelColumns = NEURON_TABLE_COLUMNS.filter(
   column => column.key === "species" || column.key === "cholinergic",
 );
@@ -417,11 +424,67 @@ function galleryTileLabel(neuron: NeuroMorphoNeuron): string {
   return values.join(" | ") || neuron.neuron_name;
 }
 
+function writeSingleMetadata(field: HTMLElement, value: string): void {
+  if (galleryScroll.hidden) field.textContent = value;
+  else singleMetadata.set(field, value);
+}
+
+function updateGallerySwcMetadata(): void {
+  if (galleryScroll.hidden) return;
+  const id = gallerySelectedId;
+  const swc = id === null ? undefined : gallerySwcs.get(id);
+  const state = id === null ? undefined : galleryStates.get(id);
+  const message = id === null ? "Select a gallery tile."
+    : state === "failed" ? "SWC download failed."
+    : state === "loading" ? "Downloading SWC…"
+    : galleryRun ? "SWC queued for download." : "SWC download paused.";
+  const text = swc?.text ?? message;
+  const analysis = swc?.analysis ?? message;
+  if (swcTextEl.textContent !== text) swcTextEl.textContent = text;
+  if (qaEl.textContent !== analysis) qaEl.textContent = analysis;
+  resetGalleryView.disabled = !swc;
+}
+
+function selectGalleryNeuron(id: number | null): void {
+  gallerySelectedId = id;
+  markSelectedRow(id, true);
+  updateGallerySwcMetadata();
+  galleryMetadataAbort?.abort();
+  const neuron = neurons.find(item => item.neuron_id === id);
+  showNeuronRawJson(neuron ?? null);
+  morphometryEl.textContent = neuron ? "Loading Morphometry…" : "Select a gallery tile.";
+  if (!neuron) return;
+
+  const { signal } = (galleryMetadataAbort = new AbortController());
+  void fetchMorphometryById(neuron.neuron_id, { signal }).then(
+    morphometry => {
+      if (!signal.aborted) morphometryEl.textContent = formatMorphometry(morphometry);
+    },
+    () => {
+      if (!signal.aborted) morphometryEl.textContent = "Morphometry unavailable for this selection.";
+    },
+  );
+}
+
 function showGallery(visible: boolean): void {
+  if (visible === !galleryScroll.hidden) return;
+  if (visible) {
+    singleSelectedId = selectedId;
+    for (const field of metadataFields) singleMetadata.set(field, field.textContent ?? "");
+  }
   galleryScroll.hidden = !visible;
   viewerEl.hidden = visible;
+  resetGalleryView.hidden = !visible;
   toggleGallery.textContent = visible ? "Show single view" : "Show gallery";
-  if (visible) markSelectedRow(gallerySelectedId, true);
+  if (visible) {
+    selectGalleryNeuron(gallerySelectedId);
+  } else {
+    galleryMetadataAbort?.abort();
+    for (const [field, value] of singleMetadata) field.textContent = value;
+    singleMetadata.clear();
+    markSelectedRow(singleSelectedId);
+    resetGalleryView.disabled = true;
+  }
 }
 
 function clearGallery(): void {
@@ -431,6 +494,7 @@ function clearGallery(): void {
   gallery = undefined;
   gallerySelectedId = null;
   galleryStates.clear();
+  gallerySwcs.clear();
   showGallery(false);
   toggleGallery.disabled = true;
   galleryProgress.textContent = "";
@@ -445,8 +509,9 @@ async function downloadGallery(retry: boolean): Promise<void> {
   toggleGallery.disabled = false;
   if (!gallery) {
     gallery = new SwcGrid(galleryHost, undefined, galleryScroll, id => {
-      gallerySelectedId = id === null ? null : Number(id);
-      markSelectedRow(gallerySelectedId, true);
+      if (id === null || Number(id) !== gallerySelectedId) {
+        selectGalleryNeuron(id === null ? null : Number(id));
+      }
     });
     for (const neuron of neurons) {
       const id = String(neuron.neuron_id);
@@ -495,21 +560,28 @@ async function downloadGallery(retry: boolean): Promise<void> {
       const id = String(neuron.neuron_id);
       galleryStates.set(neuron.neuron_id, "loading");
       grid.setStatus(id, "Downloading…");
+      if (gallerySelectedId === neuron.neuron_id) updateGallerySwcMetadata();
       try {
         const swc = await fetchCngSwcText(neuron, { signal: run.signal });
         if (run.signal.aborted) break;
-        grid.load(id, swc);
+        const qa = grid.load(id, swc);
+        gallerySwcs.set(neuron.neuron_id, {
+          text: swc,
+          analysis: formatQa(qa, `${neuron.neuron_name}.CNG.swc`),
+        });
         galleryStates.set(neuron.neuron_id, "loaded");
       } catch (error) {
         if (run.signal.aborted) break;
         galleryStates.set(neuron.neuron_id, "failed");
         grid.setStatus(id, error instanceof Error ? error.message : "Download failed");
       }
+      if (gallerySelectedId === neuron.neuron_id) updateGallerySwcMetadata();
       report();
     }
   };
 
   report();
+  updateGallerySwcMetadata();
   await Promise.all(Array.from({ length: Math.min(4, queue.length) }, worker));
   if (galleryRun !== run) return;
   galleryRun = undefined;
@@ -528,6 +600,7 @@ async function downloadGallery(retry: boolean): Promise<void> {
   loadGallery.textContent = paused ? "Resume downloads" : "Load gallery";
   retryGallery.disabled = !states.includes("failed") || paused;
   report(paused ? " · paused" : "");
+  updateGallerySwcMetadata();
 }
 
 loadGallery.addEventListener("click", () => void downloadGallery(false));
@@ -535,3 +608,6 @@ retryGallery.addEventListener("click", () => void downloadGallery(true));
 stopGallery.addEventListener("click", () => galleryRun?.abort());
 
 toggleGallery.addEventListener("click", () => showGallery(galleryScroll.hidden));
+resetGalleryView.addEventListener("click", () => {
+  if (gallerySelectedId !== null) gallery?.resetView(String(gallerySelectedId));
+});
