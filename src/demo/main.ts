@@ -38,9 +38,8 @@ function bindPaneDivider(
     const limit = sidebar.hidden || plots.hidden ? available : Math.max(0, (available - 220) / 2);
     return Math.min(available * maxFraction, limit);
   };
-  const min = () => Math.min(96, max());
   const resize = (px: number) => {
-    appBody.style.setProperty(widthProperty, `${Math.max(min(), Math.min(px, max()))}px`);
+    appBody.style.setProperty(widthProperty, `${Math.max(0, Math.min(px, max()))}px`);
   };
   let dragX = 0;
   let dragWidth = 0;
@@ -59,14 +58,15 @@ function bindPaneDivider(
     switch (event.key) {
       case "ArrowLeft": resize(width() - direction * 24); break;
       case "ArrowRight": resize(width() + direction * 24); break;
-      case "Home": resize(min()); break;
+      case "Home": resize(0); break;
       case "End": resize(max()); break;
       default: return;
     }
     event.preventDefault();
   });
   const observer = new ResizeObserver(() => {
-    divider.setAttribute("aria-valuemin", String(Math.round(min())));
+    panel.inert = width() === 0;
+    divider.setAttribute("aria-valuemin", "0");
     divider.setAttribute("aria-valuemax", String(Math.round(max())));
     divider.setAttribute("aria-valuenow", String(Math.round(width())));
     divider.setAttribute("aria-valuetext", `${Math.round(width())} pixels`);
@@ -83,22 +83,31 @@ const leftPanelButtons = Array.from(document.querySelectorAll<HTMLButtonElement>
 )).map(button => ({
   button, panel: requireEl<HTMLElement>(`#${button.getAttribute("aria-controls")}`),
 }));
+function openLeftPanel(id: string | null): void {
+  const open = leftPanelButtons.some(item => item.panel.id === id);
+  for (const item of leftPanelButtons) {
+    const active = item.panel.id === id;
+    item.panel.hidden = !active;
+    item.button.setAttribute("aria-expanded", String(active));
+  }
+  sidebar.hidden = sidebarDivider.hidden = !open;
+  sidebar.scrollTop = 0;
+}
+
+function openPlots(open: boolean): void {
+  plots.hidden = plotsDivider.hidden = !open;
+  plotsToggle.setAttribute("aria-expanded", String(open));
+}
+
 for (const { button, panel } of leftPanelButtons) {
   button.addEventListener("click", () => {
-    const open = panel.hidden;
-    for (const item of leftPanelButtons) {
-      const active = open && item.panel === panel;
-      item.panel.hidden = !active;
-      item.button.setAttribute("aria-expanded", String(active));
-    }
-    sidebar.hidden = sidebarDivider.hidden = !open;
-    sidebar.scrollTop = 0;
+    openLeftPanel(panel.hidden ? panel.id : null);
+    syncShareUrl();
   });
 }
 plotsToggle.addEventListener("click", () => {
-  const open = plots.hidden;
-  plots.hidden = plotsDivider.hidden = !open;
-  plotsToggle.setAttribute("aria-expanded", String(open));
+  openPlots(plots.hidden);
+  syncShareUrl();
 });
 // Local Open SWC file input — restore with #file in index.html when re-enabled.
 // const fileInput = requireEl<HTMLInputElement>("#file");
@@ -134,6 +143,24 @@ let viewerStatusError = false;
 let galleryStatus = "";
 let galleryPaused = false;
 let gallery: SwcGrid | undefined;
+let loadedPmid: string | null = null;
+
+function syncShareUrl(): void {
+  const url = new URL(window.location.href);
+  const left = leftPanelButtons.find(item => !item.panel.hidden)?.panel.id;
+  const state = {
+    pmid: loadedPmid,
+    neuron: selectedId?.toString(),
+    view: galleryScroll.hidden ? null : "gallery",
+    panel: left?.replace(/-panel$/, ""),
+    plots: plots.hidden ? null : "1",
+  };
+  for (const [key, value] of Object.entries(state)) {
+    if (loadedPmid && value) url.searchParams.set(key, value);
+    else url.searchParams.delete(key);
+  }
+  if (url.href !== window.location.href) history.replaceState(null, "", url);
+}
 
 /** Apply demo + viewer background for dark (default) or light theme. */
 function applyTheme(dark: boolean): void {
@@ -175,7 +202,7 @@ function setStatus(message: string, isError = false): void {
 function renderStatus(): void {
   const inGallery = !galleryScroll.hidden;
   const progress = inGallery || galleryRun || galleryPaused ? galleryStatus : "";
-  const isError = !inGallery && viewerStatusError;
+  const isError = viewerStatusError && (!inGallery || !progress);
   const message = isError && progress ? `${viewerStatus} · ${progress}` : progress || viewerStatus;
   statusEl.classList.toggle("error", isError);
   if (statusEl.textContent === message) return;
@@ -341,14 +368,15 @@ function markSelectedRow(neuronId: number | null, reveal = false): void {
   }
 }
 
-async function onFetchPmid(): Promise<void> {
+async function onFetchPmid(restore?: { neuron: number; gallery: boolean }): Promise<void> {
+  if (fetchBtn.disabled) return;
   const pmid = pmidInput.value.trim();
   selectAbort?.abort();
   metadataAbort?.abort();
   singleSwc = undefined;
   viewerEl.style.visibility = "hidden";
-  loadGallery.disabled = true;
   fetchBtn.disabled = true;
+  loadedPmid = null;
   markSelectedRow(null);
   clearGallery();
   sortKey = null;
@@ -363,7 +391,6 @@ async function onFetchPmid(): Promise<void> {
   try {
     const result = await fetchNeuronsByPmid(pmid);
     neurons = result.neurons;
-    loadGallery.disabled = neurons.length === 0;
     renderTableHeader();
     fillNeuronTable();
     const total = result.page?.totalElements ?? neurons.length;
@@ -372,6 +399,15 @@ async function onFetchPmid(): Promise<void> {
       ? `${total} neurons found`
       : `${neurons.length} of ${total} neurons listed`);
     setPubmedLink(pmid);
+    loadedPmid = pmid;
+    if (restore?.gallery && neurons.length) showGallery(true);
+    if (restore && neurons.some(neuron => neuron.neuron_id === restore.neuron)) {
+      selectNeuron(restore.neuron);
+      markSelectedRow(restore.neuron, true);
+    } else if (restore?.neuron) {
+      setStatus(`Neuron ${restore.neuron} is unavailable in PMID ${pmid}.`, true);
+    }
+    syncShareUrl();
   } catch (error) {
     neurons = [];
     collectionSummary.textContent = "No collection loaded.";
@@ -381,6 +417,7 @@ async function onFetchPmid(): Promise<void> {
     setPubmedLink(null);
   } finally {
     fetchBtn.disabled = false;
+    syncGalleryControls();
   }
 }
 
@@ -495,7 +532,8 @@ function updateGallerySwcMetadata(): void {
   const message = id === null ? "Select a gallery tile."
     : state === "failed" ? "SWC download failed."
     : state === "loading" ? "Downloading SWC…"
-    : galleryRun ? "SWC queued for download." : "SWC download paused.";
+    : state === "queued" && galleryPaused ? "SWC download paused."
+    : galleryRun ? "SWC queued for download." : "SWC not downloaded.";
   const text = swc?.text ?? message;
   const analysis = swc?.analysis ?? message;
   if (swcTextEl.textContent !== text) swcTextEl.textContent = text;
@@ -508,7 +546,11 @@ function selectNeuron(id: number | null, revealRow = false): void {
   markSelectedRow(id, revealRow);
   gallery?.select(id === null ? null : String(id), !galleryScroll.hidden && !revealRow);
   if (galleryScroll.hidden) void showSelectedSwc();
-  else updateGallerySwcMetadata();
+  else {
+    updateGallerySwcMetadata();
+    if (changed && !galleryStatus) void previewGallerySelection(id);
+  }
+  syncShareUrl();
   if (!changed) return;
 
   metadataAbort?.abort();
@@ -538,6 +580,7 @@ function showGallery(visible: boolean): void {
   toggleGallery.textContent = visible ? "Show single view" : "Show gallery";
   if (visible) {
     selectAbort?.abort();
+    ensureGallery();
     if (selectedId !== null) gallery?.select(String(selectedId), true);
     updateGallerySwcMetadata();
   } else {
@@ -545,6 +588,8 @@ function showGallery(visible: boolean): void {
     void showSelectedSwc();
   }
   renderStatus();
+  syncGalleryControls();
+  if (loadedPmid) syncShareUrl();
 }
 
 function clearGallery(): void {
@@ -555,17 +600,12 @@ function clearGallery(): void {
   galleryStates.clear();
   gallerySwcs.clear();
   showGallery(false);
-  toggleGallery.disabled = true;
   galleryStatus = "";
   galleryPaused = false;
-  loadGallery.textContent = "Load gallery";
-  stopGallery.disabled = true;
-  retryGallery.disabled = true;
+  syncGalleryControls();
 }
 
-async function downloadGallery(retry: boolean): Promise<void> {
-  if (galleryRun || !neurons.length) return;
-  toggleGallery.disabled = false;
+function ensureGallery(): SwcGrid {
   if (!gallery) {
     gallery = new SwcGrid(galleryHost, undefined, galleryScroll, id => {
       if (id === null || Number(id) !== selectedId) selectNeuron(id === null ? null : Number(id), true);
@@ -575,12 +615,74 @@ async function downloadGallery(retry: boolean): Promise<void> {
     for (const neuron of neurons) {
       const id = String(neuron.neuron_id);
       gallery.add(id, galleryTileLabel(neuron));
-      gallery.setStatus(id, "Queued");
+      gallery.setStatus(id, "Not loaded");
       galleryStates.set(neuron.neuron_id, "queued");
     }
   }
-  showGallery(true);
+  return gallery;
+}
+
+function syncGalleryControls(): void {
+  const hasCatalog = !fetchBtn.disabled && neurons.length > 0;
+  loadGallery.hidden = !hasCatalog || !!galleryRun || (!!galleryStatus && !galleryPaused);
+  loadGallery.textContent = galleryPaused ? "Resume downloads" : "Load gallery";
+  stopGallery.hidden = !galleryRun;
+  retryGallery.hidden = !hasCatalog || !!galleryRun || galleryPaused
+    || ![...galleryStates.values()].includes("failed");
+  toggleGallery.hidden = !hasCatalog || !gallery;
+}
+
+function storeGallerySwc(grid: SwcGrid, neuron: NeuroMorphoNeuron, swc: string): void {
+  const qa = grid.load(String(neuron.neuron_id), swc);
+  gallerySwcs.set(neuron.neuron_id, {
+    text: swc,
+    analysis: formatQa(qa, `${neuron.neuron_name}.CNG.swc`),
+  });
+  galleryStates.set(neuron.neuron_id, "loaded");
+}
+
+// Before bulk loading, a restored gallery can fetch just the selected cell.
+async function previewGallerySelection(id: number | null): Promise<void> {
+  selectAbort?.abort();
+  const ready = `${neurons.length} neurons · Load gallery to download all`;
+  const neuron = neurons.find(item => item.neuron_id === id);
+  if (id === null || !neuron || !gallery || gallerySwcs.has(id)) {
+    setStatus(ready);
+    return;
+  }
   const grid = gallery;
+  const { signal } = (selectAbort = new AbortController());
+  const tileId = String(id);
+  signal.addEventListener("abort", () => {
+    if (gallery === grid && galleryStates.get(id) === "loading") {
+      galleryStates.set(id, "queued");
+      grid.setStatus(tileId, "Not loaded");
+    }
+  }, { once: true });
+  setStatus("Loading selected SWC…");
+  grid.setStatus(tileId, "Downloading…");
+  galleryStates.set(id, "loading");
+  updateGallerySwcMetadata();
+  try {
+    const swc = singleSwc?.id === id ? singleSwc.text : await fetchCngSwcText(neuron, { signal });
+    if (signal.aborted) return;
+    storeGallerySwc(grid, neuron, swc);
+    setStatus(ready);
+  } catch (error) {
+    if (signal.aborted) return;
+    galleryStates.set(id, "queued");
+    grid.setStatus(tileId, "Download failed");
+    setStatus(error instanceof Error ? error.message : String(error), true);
+  } finally {
+    if (!signal.aborted) updateGallerySwcMetadata();
+  }
+}
+
+async function downloadGallery(retry: boolean): Promise<void> {
+  if (galleryRun || !neurons.length || fetchBtn.disabled) return;
+  const grid = ensureGallery();
+  showGallery(true);
+  if (!galleryStatus) selectAbort?.abort();
   if (retry) {
     for (const [id, state] of galleryStates) {
       if (state === "failed") {
@@ -591,9 +693,7 @@ async function downloadGallery(retry: boolean): Promise<void> {
   }
   const run = new AbortController();
   galleryRun = run;
-  loadGallery.disabled = true;
-  stopGallery.disabled = false;
-  retryGallery.disabled = true;
+  syncGalleryControls();
 
   const queue = neurons.filter(neuron => galleryStates.get(neuron.neuron_id) === "queued");
   const total = galleryStates.size;
@@ -628,12 +728,7 @@ async function downloadGallery(retry: boolean): Promise<void> {
         const swc = singleSwc?.id === neuron.neuron_id
           ? singleSwc.text : await fetchCngSwcText(neuron, { signal: run.signal });
         if (run.signal.aborted) break;
-        const qa = grid.load(id, swc);
-        gallerySwcs.set(neuron.neuron_id, {
-          text: swc,
-          analysis: formatQa(qa, `${neuron.neuron_name}.CNG.swc`),
-        });
-        galleryStates.set(neuron.neuron_id, "loaded");
+        storeGallerySwc(grid, neuron, swc);
       } catch (error) {
         if (run.signal.aborted) break;
         galleryStates.set(neuron.neuron_id, "failed");
@@ -658,12 +753,9 @@ async function downloadGallery(retry: boolean): Promise<void> {
       }
     }
   }
-  stopGallery.disabled = true;
   const states = [...galleryStates.values()];
   galleryPaused = states.includes("queued");
-  loadGallery.disabled = !galleryPaused;
-  loadGallery.textContent = galleryPaused ? "Resume downloads" : "Load gallery";
-  retryGallery.disabled = !states.includes("failed") || galleryPaused;
+  syncGalleryControls();
   report();
   updateGallerySwcMetadata();
 }
@@ -684,3 +776,16 @@ galleryLineWidth.addEventListener("change", () => {
   galleryLineWidth.value = String(galleryLineWidthPx);
   gallery?.setLineWidth(galleryLineWidthPx);
 });
+
+const sharedState = new URLSearchParams(window.location.search);
+const sharedPmid = sharedState.get("pmid");
+if (sharedPmid && /^\d+$/.test(sharedPmid)) {
+  pmidInput.value = sharedPmid;
+  const panel = sharedState.get("panel");
+  openLeftPanel(panel ? `${panel}-panel` : null);
+  openPlots(sharedState.get("plots") === "1");
+  void onFetchPmid({
+    neuron: Number(sharedState.get("neuron")),
+    gallery: sharedState.get("view") === "gallery",
+  });
+}
