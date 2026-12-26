@@ -91,7 +91,7 @@ export function mountAnalysis(host: AnalysisHost): { refresh: () => void; highli
   const resultPanel = get("analysis-results");
   const runSelect = get<HTMLSelectElement>("analysis-run");
   const tableSelect = get<HTMLSelectElement>("analysis-table");
-  const summary = get("analysis-result-summary");
+  const note = get("analysis-result-note");
   const saveButton = get<HTMLButtonElement>("save-run");
   const deleteButton = get<HTMLButtonElement>("delete-run");
   const savedStatus = get("saved-run-status");
@@ -149,27 +149,26 @@ export function mountAnalysis(host: AnalysisHost): { refresh: () => void; highli
     if (entry && !entry.run) {
       results.show(null);
       tableSelect.replaceChildren();
-      summary.textContent = "Opening saved run…";
+      note.textContent = "Opening saved run…";
       try {
         entry.run = await loadSavedRun(entry.savedId!);
       } catch (error) {
-        if (selectedEntry() === entry) summary.textContent = errorMessage(error);
+        if (selectedEntry() === entry) note.textContent = errorMessage(error);
         return;
       }
       if (selectedEntry() !== entry) return;
     }
     const run = entry?.run;
     if (!run) {
+      note.textContent = "";
       results.show(null);
       return;
     }
     const tableId = tableByScope[run.scope];
     const tables = Object.keys(tableLabels) as TableId[];
     tableSelect.replaceChildren(...tables.map(id => new Option(tableLabels[id], id, false, id === tableId)));
-    const rows = run.cells.reduce((total, cell) => total + cell.tables[tableId].rows.length, 0);
-    summary.textContent = [
-      `${run.cells.length} SWC(s)`, `${rows} rows`, run.cells[0].tables[tableId].row_grain,
-      ...Object.values(openingFilter(run)).map(value => `opens on ${value} only`),
+    note.textContent = [
+      ...Object.values(openingFilter(run)).map(value => `Opens on ${value} only`),
       ...(run.skipped.length ? [`${run.skipped.length} unreadable, skipped`] : []),
     ].join(" · ");
     results.show({ run, tableId });

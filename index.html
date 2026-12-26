@@ -220,8 +220,15 @@
       .analysis-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.6rem 0; }
       #analysis-settings label { display: block; margin: 0.5rem 0; }
       #analysis-settings input,
-      #analysis-source,
-      #analysis-results select { width: 100%; }
+      #analysis-source { width: 100%; }
+      .result-row { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.4rem; }
+      .result-row label { flex: 0 0 2.6rem; }
+      .result-row select { flex: 1 1 0; min-width: 0; }
+      .result-row button { flex-shrink: 0; }
+      #analysis-result-note { font-size: 0.75rem; }
+      #saved-run-status { margin: 0 0 0.4rem; font-size: 0.75rem; }
+      #analysis-result-note:empty,
+      #saved-run-status:empty { display: none; }
       #analysis-settings .hint { font-size: 0.75rem; }
       #analysis-warnings { max-height: 14rem; margin: 0.4rem 0; padding-left: 1rem; overflow: auto; font-size: 0.75rem; }
       #analysis-warnings button {
@@ -751,18 +758,21 @@
       </main>
       <div id="plots-divider" class="pane-divider" role="separator" tabindex="0" hidden
         aria-label="Resize pooled plots" aria-orientation="vertical" aria-controls="pooled-plots"></div>
-      <aside id="pooled-plots" class="side-panel" hidden>
-        <h2>Pooled plots</h2>
+      <aside id="pooled-plots" class="side-panel" aria-label="Pooled plots" hidden>
         <p id="analysis-empty">Run an analysis to see its results.</p>
         <div id="analysis-results" hidden>
-          <label>Run <select id="analysis-run"></select></label>
-          <div class="analysis-actions">
+          <div class="result-row">
+            <label for="analysis-run">Run</label>
+            <select id="analysis-run"></select>
             <button id="save-run" type="button" title="Save this run in this browser">Save</button>
             <button id="delete-run" type="button" title="Delete this saved run">Delete</button>
           </div>
+          <div class="result-row">
+            <label for="analysis-table">Table</label>
+            <select id="analysis-table"></select>
+            <span id="analysis-result-note" role="status"></span>
+          </div>
           <p id="saved-run-status" role="status"></p>
-          <label>Table <select id="analysis-table"></select></label>
-          <p id="analysis-result-summary"></p>
           <div id="nicepool-result" hidden></div>
         </div>
       </aside>

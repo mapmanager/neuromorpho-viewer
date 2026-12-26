@@ -10,6 +10,7 @@ export type AnalysisCellMetadata = {
   neuron_name: string;
   species: string | null;
   strain: string | null;
+  /** Only set for PMID 39576005. See src/neuromorpho/cholinergic.ts. */
   "Ch+/Ch-": string | null;
   /** Folder of a local file. Null for catalog cells. */
   folder: string | null;

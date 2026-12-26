@@ -1,5 +1,6 @@
 /** Present named analysis datasets in the optional NicePool Custom Element. */
 import type { ColumnSchema, TableId, TableValue } from "../../packages/morphology-analysis/src/index.ts";
+import { CHOLINERGIC_COLUMN, hasCholinergicLabels } from "../neuromorpho/cholinergic.ts";
 import { errorMessage, type AnalysisRun } from "./analysis-run.ts";
 
 /** One table of one run. */
@@ -26,8 +27,10 @@ type TablePlots = {
   averageBy?: string;
 };
 
+/** Catalog columns added to every analysis row. */
+const catalogColumns = ["neuron_id", "neuron_name", "species", "strain", CHOLINERGIC_COLUMN, "folder"] as const;
 /** Catalog columns offered as one-value filters above the plots. */
-const filterColumns = ["species", "Ch+/Ch-", "folder"] as const;
+const filterColumns: readonly string[] = ["species", CHOLINERGIC_COLUMN, "folder"];
 /** Group column in the plots below. Files without a species are grouped by folder instead. */
 const GROUP = "species";
 
@@ -102,9 +105,27 @@ function fitControlsToPane(plot: NicePoolElement): void {
   plot.shadowRoot?.append(style);
 }
 
-/** Filter a run opens with. Cohorts with cholinergic labels open on Ch+, as in the reference paper. */
+/** Catalog columns to plot for a collection. Only PMID 39576005 has Ch+/Ch-. */
+export function catalogColumnsFor(pmid: string | null): (typeof catalogColumns)[number][] {
+  return catalogColumns.filter(name => name !== CHOLINERGIC_COLUMN || hasCholinergicLabels(pmid));
+}
+
+/**
+ * Free the browser's 3D drawing contexts held by a plot that is about to be discarded.
+ * Browsers allow only a few at once. Plots left waiting for garbage collection would
+ * otherwise make the browser take away the gallery's.
+ */
+function releaseContexts(container: HTMLElement): void {
+  for (const canvas of container.querySelector("nice-pool")?.shadowRoot?.querySelectorAll<HTMLCanvasElement>("canvas.gl-canvas") ?? []) {
+    canvas.getContext("webgl")?.getExtension("WEBGL_lose_context")?.loseContext();
+  }
+}
+
+/** Filter a run opens with. Cohorts of PMID 39576005 open on Ch+, as in the paper. */
 export function openingFilter(run: AnalysisRun): Record<string, string> {
-  return run.scope === "cohort" && run.cells.some(cell => cell.metadata["Ch+/Ch-"] === "Ch+") ? { "Ch+/Ch-": "Ch+" } : {};
+  const opensOnChPlus = hasCholinergicLabels(run.pmid) && run.scope === "cohort"
+    && run.cells.some(cell => cell.metadata[CHOLINERGIC_COLUMN] === "Ch+");
+  return opensOnChPlus ? { [CHOLINERGIC_COLUMN]: "Ch+" } : {};
 }
 
 /** Links between plotted rows and the neuron selected on the page. */
@@ -158,6 +179,7 @@ export function mountAnalysisResults(container: HTMLElement, link: SelectionLink
       const { presets, averageBy } = tablePlots[tableId];
       const pooled = averageBy !== undefined && run.scope === "cohort";
       const preFilters = openingFilter(run);
+      const catalog = catalogColumnsFor(run.pmid);
       const groupBy = run.cells.some(cell => cell.metadata.species !== null) ? GROUP : "folder";
       const regroup = ({ groupColumn, colorColumn, ...settings }: PlotOverrides): PlotOverrides => ({
         ...settings, ...(groupColumn && { groupColumn: groupBy }), ...(colorColumn && { colorColumn: groupBy }),
@@ -172,7 +194,7 @@ export function mountAnalysisResults(container: HTMLElement, link: SelectionLink
       const schema = table.columns.map(
         ({ name, type, axis_label, category, categorical }) => ({ name, type, axis_label, category, categorical }),
       );
-      for (const name of ["neuron_id", "neuron_name", "species", "strain", "Ch+/Ch-", "folder"] as const) {
+      for (const name of catalog) {
         schema.push({
           name, type: name === "neuron_id" ? "number" : "string", axis_label: name,
           category: "Catalog", categorical: true,
@@ -181,9 +203,12 @@ export function mountAnalysisResults(container: HTMLElement, link: SelectionLink
       plot.initializeData({
         rowIdColumn: table.row_id_column,
         schema,
-        rows: run.cells.flatMap(cell => cell.tables[tableId].rows.map(row => ({ ...row, ...cell.metadata }))),
+        rows: run.cells.flatMap(cell => {
+          const labels = Object.fromEntries(catalog.map(name => [name, cell.metadata[name] ?? null]));
+          return cell.tables[tableId].rows.map(row => ({ ...row, ...labels }));
+        }),
         // A column with no values offers nothing to filter.
-        preFilterColumns: filterColumns.filter(name => run.cells.some(cell => cell.metadata[name] !== null)),
+        preFilterColumns: catalog.filter(name => filterColumns.includes(name) && run.cells.some(cell => cell.metadata[name] != null)),
         aggregation: pooled ? { groupByColumn: averageBy, preserveColumns: [] } : undefined,
       }, presets.map(({ name, layout, plots }) => ({
         name,
@@ -206,6 +231,7 @@ export function mountAnalysisResults(container: HTMLElement, link: SelectionLink
     if (active?.run === view?.run && active?.tableId === view?.tableId) return;
     active = view;
     plotted = null;
+    releaseContexts(container);
     container.hidden = !view;
     container.textContent = view ? "Loading NicePool…" : "";
     if (view) void render(view);

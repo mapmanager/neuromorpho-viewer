@@ -19,9 +19,10 @@ plot groups of cells. Nothing to install.
   unusual. Files that cannot be read are skipped and listed.
 - **Measure:** run every analysis on one cell, a whole paper or a folder with one
   button.
-- **Plot:** compare groups in linked plots, filtered by species and by Ch+/Ch-
-  where NeuroMorpho.Org labels them. Your own files are grouped by folder, so put
-  each group in its own subfolder. Click a point to see that cell.
+- **Plot:** compare groups in linked plots, filtered by species. PMID `39576005`
+  can also be filtered by Ch+/Ch-, a special case for that paper. Your own files
+  are grouped by folder, so put each group in its own subfolder. Click a point to
+  see that cell.
 - **Save:** keep runs from a PMID in your browser and reopen them later. Runs on
   your own files are not saved, so run them again after opening the files.
 

@@ -4,14 +4,14 @@
  */
 
 import {
-  cholinergicLabel,
   fetchCngSwcText,
   fetchMorphometryById,
   fetchNeuronsByPmid,
   formatMorphometry,
-  NEURON_TABLE_COLUMNS,
+  neuronTableColumns,
   neuronListLabel,
 } from "../neuromorpho/api.ts";
+import { cholinergicLabel, hasCholinergicLabels } from "../neuromorpho/cholinergic.ts";
 import type { NeuroMorphoNeuron } from "../neuromorpho/types.ts";
 import { COMPARTMENT_LABELS, SwcGrid, SwcViewer } from "../swc-viewer/index.ts";
 import { mountAnalysis, type Collection } from "./analysis.ts";
@@ -258,9 +258,14 @@ function applySwcText(text: string, name: string): number {
   return nodeCount;
 }
 
+/** Catalog columns of the open collection. */
+function tableColumns(): ReturnType<typeof neuronTableColumns> {
+  return neuronTableColumns(collection?.pmid ?? null);
+}
+
 function sortedNeurons(): NeuroMorphoNeuron[] {
   if (!sortKey) return neurons.slice();
-  const column = NEURON_TABLE_COLUMNS.find((item) => item.key === sortKey);
+  const column = tableColumns().find((item) => item.key === sortKey);
   if (!column) return neurons.slice();
   const direction = sortDir === "asc" ? 1 : -1;
   return neurons.slice().sort((left, right) => {
@@ -273,7 +278,15 @@ function sortedNeurons(): NeuroMorphoNeuron[] {
   });
 }
 
+/** Show the current sort in the catalog and the gallery. */
+function applySort(): void {
+  renderTableHeader();
+  fillNeuronTable();
+  gallery?.reorder(sortedNeurons().map(neuron => String(neuron.neuron_id)));
+}
+
 function renderTableHeader(): void {
+  const columns = tableColumns();
   const row = document.createElement("tr");
   const indexTh = document.createElement("th");
   indexTh.textContent = "";
@@ -284,11 +297,10 @@ function renderTableHeader(): void {
   indexTh.addEventListener("click", () => {
     sortKey = null;
     sortDir = "asc";
-    renderTableHeader();
-    fillNeuronTable();
+    applySort();
   });
   row.append(indexTh);
-  for (const column of NEURON_TABLE_COLUMNS) {
+  for (const column of columns) {
     const th = document.createElement("th");
     th.textContent = column.label;
     th.scope = "col";
@@ -305,8 +317,7 @@ function renderTableHeader(): void {
         sortKey = column.key;
         sortDir = "asc";
       }
-      renderTableHeader();
-      fillNeuronTable();
+      applySort();
     });
     row.append(th);
   }
@@ -314,12 +325,13 @@ function renderTableHeader(): void {
 }
 
 function fillNeuronTable(): void {
+  const columns = tableColumns();
   const list = sortedNeurons();
   tableBody.replaceChildren();
   if (list.length === 0) {
     const empty = document.createElement("tr");
     const cell = document.createElement("td");
-    cell.colSpan = NEURON_TABLE_COLUMNS.length + 1;
+    cell.colSpan = columns.length + 1;
     cell.textContent = "No neurons loaded.";
     empty.append(cell);
     tableBody.append(empty);
@@ -338,7 +350,7 @@ function fillNeuronTable(): void {
     indexCell.textContent = String(index + 1);
     row.append(indexCell);
 
-    for (const column of NEURON_TABLE_COLUMNS) {
+    for (const column of columns) {
       const cell = document.createElement("td");
       const text = column.value(neuron);
       if (column.kind === "link" && localTexts) {
@@ -420,6 +432,7 @@ async function onFetchPmid(restore?: { neuron: number; gallery: boolean }): Prom
   try {
     const result = await fetchNeuronsByPmid(pmid);
     neurons = result.neurons;
+    collection = { key: pmid, pmid }; // Before the table, whose columns depend on the PMID.
     renderTableHeader();
     fillNeuronTable();
     const total = result.page?.totalElements ?? neurons.length;
@@ -429,7 +442,6 @@ async function onFetchPmid(restore?: { neuron: number; gallery: boolean }): Prom
       ? `${total} neurons found`
       : `${neurons.length} of ${total} neurons listed`);
     setPubmedLink(pmid);
-    collection = { key: pmid, pmid };
     if (restore?.gallery && neurons.length) showGallery(true);
     if (restore && neurons.some(neuron => neuron.neuron_id === restore.neuron)) {
       selectNeuron(restore.neuron);
@@ -573,12 +585,9 @@ let galleryRun: AbortController | undefined;
 const galleryStates = new Map<number, GalleryState>();
 const gallerySwcs = new Map<number, { text: string; check: string }>();
 let metadataAbort: AbortController | undefined;
-const galleryLabelColumns = NEURON_TABLE_COLUMNS.filter(
-  column => column.key === "species" || column.key === "cholinergic",
-);
-
 function galleryTileLabel(neuron: NeuroMorphoNeuron): string {
-  const values = galleryLabelColumns
+  const values = tableColumns()
+    .filter(column => column.key === "species" || column.key === "cholinergic")
     .map(column => column.value(neuron).trim())
     .filter(value => value && value !== "—");
   return values.join(" | ") || neuron.neuron_name;
@@ -681,7 +690,7 @@ function ensureGallery(): SwcGrid {
     });
     gallery.setBackground(themeToggle.checked ? VIEWER_BG_DARK : VIEWER_BG_LIGHT);
     gallery.setLineWidth(galleryLineWidthPx);
-    for (const neuron of neurons) {
+    for (const neuron of sortedNeurons()) {
       const id = String(neuron.neuron_id);
       gallery.add(id, galleryTileLabel(neuron));
       gallery.setStatus(id, "Not loaded");
@@ -848,7 +857,6 @@ galleryLineWidth.addEventListener("change", () => {
 });
 
 function analysisCell(neuron: NeuroMorphoNeuron, text: string): CellInput {
-  const status = cholinergicLabel(neuron);
   return {
     metadata: {
       neuron_id: neuron.neuron_id,
@@ -856,7 +864,7 @@ function analysisCell(neuron: NeuroMorphoNeuron, text: string): CellInput {
       species: neuron.species?.trim() || null,
       strain: neuron.strain?.trim() || null,
       folder: localTexts ? neuron.archive : null,
-      "Ch+/Ch-": status === "—" ? null : status,
+      "Ch+/Ch-": hasCholinergicLabels(collection?.pmid ?? null) ? cholinergicLabel(neuron) : null,
     },
     text,
   };

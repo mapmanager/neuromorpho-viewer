@@ -62,6 +62,8 @@ export class SwcGrid {
     const canvas = this.renderer.domElement;
     Object.assign(canvas.style, { position: "fixed", inset: "0", pointerEvents: "none" });
     canvas.setAttribute("aria-hidden", "true");
+    // A restored context starts blank, and tiles are only drawn on request.
+    canvas.addEventListener("webglcontextrestored", this.invalidate);
     host.prepend(canvas);
     this.layoutObserver.observe(host);
     if (clip) this.layoutObserver.observe(clip);
@@ -136,6 +138,16 @@ export class SwcGrid {
         if (object instanceof LineSegments2) object.material.linewidth = px;
       }
     }
+    this.invalidate();
+  }
+
+  /**
+   * Put the tiles in a new order without reloading them.
+   * @param ids - Tile IDs in display order. Tiles not listed keep their order, before these.
+   * @throws If an ID is unknown.
+   */
+  reorder(ids: readonly string[]): void {
+    this.host.append(...ids.map(id => this.tile(id).element));
     this.invalidate();
   }
 
