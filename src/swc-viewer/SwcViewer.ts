@@ -409,11 +409,25 @@ export class SwcViewer {
 
     const optionsBtn = document.createElement("button");
     optionsBtn.type = "button";
-    optionsBtn.textContent = "Options";
+    optionsBtn.setAttribute("aria-label", "Options");
+    const menuIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    menuIcon.setAttribute("viewBox", "0 0 24 24");
+    menuIcon.setAttribute("width", "16");
+    menuIcon.setAttribute("height", "16");
+    menuIcon.setAttribute("aria-hidden", "true");
+    const menuLines = document.createElementNS(menuIcon.namespaceURI, "path");
+    menuLines.setAttribute("d", "M4 6h16M4 12h16M4 18h16");
+    menuLines.setAttribute("stroke", "currentColor");
+    menuLines.setAttribute("stroke-width", "2");
+    menuLines.setAttribute("stroke-linecap", "round");
+    menuIcon.append(menuLines);
+    optionsBtn.append(menuIcon);
     optionsBtn.title = "Toggle options (Esc closes)";
     optionsBtn.setAttribute("aria-haspopup", "true");
     optionsBtn.setAttribute("aria-expanded", "false");
     styleChromeButton(optionsBtn);
+    optionsBtn.style.display = "inline-grid";
+    optionsBtn.style.placeItems = "center";
 
     const panel = document.createElement("div");
     panel.hidden = true;
@@ -426,7 +440,7 @@ export class SwcViewer {
       width: "max-content",
       maxWidth: "min(320px, calc(100vw - 24px))",
       padding: "8px 10px",
-      display: "flex",
+      display: "none",
       flexDirection: "column",
       gap: "6px",
       background: "rgba(15, 23, 42, 0.96)",

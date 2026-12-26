@@ -1,9 +1,18 @@
 /** Present named analysis datasets in the optional NicePool Custom Element. */
 import type { AnalysisTable, ColumnSchema } from "../../packages/morphology-analysis/src/index.ts";
 
+/** Catalog fields supplied by the host and attached to each source row. */
+export type AnalysisCellMetadata = {
+  neuron_id: number;
+  neuron_name: string;
+  species: string | null;
+  strain: string | null;
+  "Ch+/Ch-": string | null;
+};
+
 type AnalysisResult = {
   label: string;
-  cells: readonly { name: string; table: AnalysisTable }[];
+  cells: readonly { metadata: AnalysisCellMetadata; table: AnalysisTable }[];
   scope: "selected" | "cohort";
 };
 
@@ -31,6 +40,21 @@ interface NicePoolElement extends HTMLElement {
   setTheme(theme: "dark" | "light"): void;
 }
 
+// MWC's own breakpoint uses the window width, which is wider than an embedded pane.
+function fitControlsToPane(plot: NicePoolElement): void {
+  const style = document.createElement("style");
+  style.textContent = `
+    @container (max-width: 700px) {
+      .nicepool-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
+      .nicepool-controls { grid-row: 1; height: auto; max-height: 10rem; }
+      .nicepool-controls-collapsed, .nicepool-splitter-vertical { display: none; }
+      .nicepool-plot-region { grid-row: 2; }
+      .nicepool-footer { grid-row: 3; }
+    }
+  `;
+  plot.shadowRoot?.append(style);
+}
+
 /** Create a lazy plot presenter that discards results superseded during module loading. */
 export function mountAnalysisResults(container: HTMLElement): (result: AnalysisResult | null) => void {
   let active: AnalysisResult | null = null;
@@ -47,14 +71,20 @@ export function mountAnalysisResults(container: HTMLElement): (result: AnalysisR
       plot.setTablesCollapsed(isSholl);
       plot.setTheme(document.documentElement.dataset.theme === "light" ? "light" : "dark");
       container.replaceChildren(plot);
+      fitControlsToPane(plot);
       const schema = table.columns.map(
         ({ name, type, axis_label, category, categorical }) => ({ name, type, axis_label, category, categorical }),
       );
-      schema.push({ name: "neuron_name", type: "string", axis_label: "Neuron", category: "Identity", categorical: true });
+      for (const name of ["neuron_id", "neuron_name", "species", "strain", "Ch+/Ch-"] as const) {
+        schema.push({
+          name, type: name === "neuron_id" ? "number" : "string", axis_label: name,
+          category: "Catalog", categorical: true,
+        });
+      }
       plot.initializeData({
         rowIdColumn: table.row_id_column,
         schema,
-        rows: result.cells.flatMap(cell => cell.table.rows.map(row => ({ ...row, neuron_name: cell.name }))),
+        rows: result.cells.flatMap(cell => cell.table.rows.map(row => ({ ...row, ...cell.metadata }))),
         preFilterColumns: [],
         aggregation: pooled ? { groupByColumn: "radius_um", preserveColumns: [] } : undefined,
       }, [{

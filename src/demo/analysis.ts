@@ -4,12 +4,12 @@ import {
   shollCrossings, terminalPathLengths,
   type AnalysisTable, type Morphology, type ParameterSchema, type Point, type ShollOptions, type TableId,
 } from "../../packages/morphology-analysis/src/index.ts";
-import { mountAnalysisResults } from "./analysis-results.ts";
+import { mountAnalysisResults, type AnalysisCellMetadata } from "./analysis-results.ts";
 
 type Scope = "selected" | "cohort";
-type CellInput = { id: number; name: string; text: string };
+type CellInput = { metadata: AnalysisCellMetadata; text: string };
 type Source = { pmid: string; cells: CellInput[] } | { reason: string };
-type Run = { label: string; scope: Scope; cells: { name: string; table: AnalysisTable }[] };
+type Run = { label: string; scope: Scope; cells: { metadata: AnalysisCellMetadata; table: AnalysisTable }[] };
 type AnalysisPlan = {
   analyze: (morphology: Morphology, cellId: string) => AnalysisTable;
   prepareCohort?: (trees: readonly Morphology[]) => void;
@@ -173,7 +173,7 @@ export function mountAnalysis(
           try {
             trees.push(parseSwc(cell.text));
           } catch (error) {
-            throw new Error(`${cell.name}: ${error instanceof Error ? error.message : String(error)}`);
+            throw new Error(`${cell.metadata.neuron_name}: ${error instanceof Error ? error.message : String(error)}`);
           }
           if (performance.now() - lastYield >= 12 && !(await pause())) return;
         }
@@ -182,15 +182,20 @@ export function mountAnalysis(
       for (const [index, cell] of source.cells.entries()) {
         status.textContent = `Analyzing ${cells.length + 1} of ${source.cells.length} SWCs…`;
         try {
-          cells.push({ name: cell.name, table: plan.analyze(trees[index] ?? parseSwc(cell.text), String(cell.id)) });
+          const { metadata } = cell;
+          cells.push({
+            metadata,
+            table: plan.analyze(trees[index] ?? parseSwc(cell.text), String(metadata.neuron_id)),
+          });
         } catch (error) {
-          throw new Error(`${cell.name}: ${error instanceof Error ? error.message : String(error)}`);
+          throw new Error(`${cell.metadata.neuron_name}: ${error instanceof Error ? error.message : String(error)}`);
         }
         if (performance.now() - lastYield >= 12 && cells.length < source.cells.length && !(await pause())) return;
       }
       const available = runsByPmid.get(source.pmid) ?? new Map<string, Run>();
-      const key = `${id}:${selectedScope === "cohort" ? "cohort" : source.cells[0].id}`;
-      const label = `${analysisLabels[id]} · ${selectedScope === "cohort" ? "Full cohort" : cells[0].name}`;
+      const { neuron_id, neuron_name } = cells[0].metadata;
+      const key = `${id}:${selectedScope === "cohort" ? "cohort" : neuron_id}`;
+      const label = `${analysisLabels[id]} · ${selectedScope === "cohort" ? "Full cohort" : neuron_name}`;
       available.set(key, { cells, label, scope: selectedScope });
       runsByPmid.set(source.pmid, available);
       renderResults(key);

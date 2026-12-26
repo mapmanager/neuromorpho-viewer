@@ -4,6 +4,7 @@
  */
 
 import {
+  cholinergicLabel,
   fetchCngSwcText,
   fetchMorphometryById,
   fetchNeuronsByPmid,
@@ -15,6 +16,7 @@ import type { NeuroMorphoNeuron } from "../neuromorpho/types.ts";
 import { COMPARTMENT_LABELS, SwcGrid, SwcViewer } from "../swc-viewer/index.ts";
 import type { SwcQaReport } from "../swc-viewer/index.ts";
 import { mountAnalysis } from "./analysis.ts";
+import type { AnalysisCellMetadata } from "./analysis-results.ts";
 
 function requireEl<T extends Element>(selector: string): T {
   const el = document.querySelector<T>(selector);
@@ -31,14 +33,9 @@ const plotsDivider = requireEl<HTMLElement>("#plots-divider");
 const plotsToggle = requireEl<HTMLButtonElement>("#toggle-plots");
 
 function bindPaneDivider(
-  divider: HTMLElement, panel: HTMLElement, widthProperty: string, direction: 1 | -1, maxFraction: number,
+  divider: HTMLElement, panel: HTMLElement, widthProperty: string, direction: 1 | -1, max: () => number,
 ): void {
   const width = () => panel.getBoundingClientRect().width;
-  const max = () => {
-    const available = appBody.clientWidth;
-    const limit = sidebar.hidden || plots.hidden ? available : Math.max(0, (available - 220) / 2);
-    return Math.min(available * maxFraction, limit);
-  };
   const resize = (px: number) => {
     appBody.style.setProperty(widthProperty, `${Math.max(0, Math.min(px, max()))}px`);
   };
@@ -74,10 +71,15 @@ function bindPaneDivider(
   });
   observer.observe(appBody);
   observer.observe(panel);
+  if (panel === plots) observer.observe(sidebar);
 }
 
-bindPaneDivider(sidebarDivider, sidebar, "--sidebar-width", 1, 0.32);
-bindPaneDivider(plotsDivider, plots, "--plots-width", -1, 0.42);
+const toolRail = requireEl<HTMLElement>("#tool-rail");
+bindPaneDivider(sidebarDivider, sidebar, "--sidebar-width", 1, () => appBody.clientWidth * 0.32);
+bindPaneDivider(plotsDivider, plots, "--plots-width", -1, () => Math.max(0,
+  appBody.getBoundingClientRect().width - toolRail.getBoundingClientRect().width
+  - sidebar.getBoundingClientRect().width - sidebarDivider.getBoundingClientRect().width
+  - plotsDivider.getBoundingClientRect().width));
 
 const leftPanelButtons = Array.from(document.querySelectorAll<HTMLButtonElement>(
   "#tool-rail button:not(#toggle-plots)",
@@ -785,6 +787,20 @@ galleryLineWidth.addEventListener("change", () => {
   gallery?.setLineWidth(galleryLineWidthPx);
 });
 
+function analysisCell(neuron: NeuroMorphoNeuron, text: string): { metadata: AnalysisCellMetadata; text: string } {
+  const status = cholinergicLabel(neuron);
+  return {
+    metadata: {
+      neuron_id: neuron.neuron_id,
+      neuron_name: neuron.neuron_name,
+      species: neuron.species?.trim() || null,
+      strain: neuron.strain?.trim() || null,
+      "Ch+/Ch-": status === "—" ? null : status,
+    },
+    text,
+  };
+}
+
 const analysis = mountAnalysis(scope => {
   if (!loadedPmid || !neurons.length) return { reason: "Fetch a PMID to analyze SWCs." };
   if (scope === "selected") {
@@ -793,7 +809,7 @@ const analysis = mountAnalysis(scope => {
     const text = gallerySwcs.get(neuron.neuron_id)?.text
       ?? (singleSwc?.id === neuron.neuron_id ? singleSwc.text : undefined);
     if (text === undefined) return { reason: "Wait for the selected SWC to load." };
-    return { pmid: loadedPmid, cells: [{ id: neuron.neuron_id, name: neuron.neuron_name, text }] };
+    return { pmid: loadedPmid, cells: [analysisCell(neuron, text)] };
   }
   if (neurons.length !== expectedCatalogSize) {
     return { reason: `The catalog is incomplete (${neurons.length} of ${expectedCatalogSize} neurons).` };
@@ -803,11 +819,7 @@ const analysis = mountAnalysis(scope => {
   }
   return {
     pmid: loadedPmid,
-    cells: neurons.map(neuron => ({
-      id: neuron.neuron_id,
-      name: neuron.neuron_name,
-      text: gallerySwcs.get(neuron.neuron_id)!.text,
-    })),
+    cells: neurons.map(neuron => analysisCell(neuron, gallerySwcs.get(neuron.neuron_id)!.text)),
   };
 }, () => loadedPmid, () => {
   openPlots(true);
