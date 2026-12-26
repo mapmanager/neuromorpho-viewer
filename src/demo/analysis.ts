@@ -1,0 +1,234 @@
+/** Demo forms and per-cell result previews for the headless morphology engine. */
+import {
+  bifurcationAngles, parameterSchemas, parseSwc, radialCableLength, shollCrossings, terminalPathLengths,
+  type AnalysisTable, type ParameterSchema, type Point, type TableId,
+} from "../../packages/morphology-analysis/src/index.ts";
+
+type Scope = "selected" | "cohort";
+type CellInput = { id: number; name: string; text: string };
+type Source = { pmid: string; cells: CellInput[] } | { reason: string };
+type Run = { label: string; cells: { id: number; name: string; table: AnalysisTable }[] };
+
+const analysisLabels: Record<TableId, string> = {
+  sholl_crossings: "Sholl crossings",
+  radial_cable_length: "Radial cable length",
+  terminal_path_lengths: "Terminal path lengths",
+  bifurcation_angles: "Bifurcation angles",
+};
+
+function parameterInput(schema: ParameterSchema): HTMLLabelElement {
+  const label = document.createElement("label");
+  const input = document.createElement("input");
+  const hint = document.createElement("span");
+  label.append(schema.units ? `${schema.label} (${schema.units})` : schema.label);
+  input.name = schema.key;
+  input.required = schema.required;
+  if (schema.type === "boolean") {
+    input.type = "checkbox";
+    input.checked = schema.default === true;
+  } else if (schema.type === "integer") {
+    input.type = "number";
+    input.step = "1";
+    if (schema.minimum !== undefined) input.min = String(schema.minimum);
+  } else {
+    input.type = "text";
+    input.placeholder = schema.key === "centerUm" ? "x, y, z"
+      : schema.key === "shellEdgesUm" ? "0, 10, 20, …" : "10, 20, 30, …";
+  }
+  hint.className = "hint";
+  hint.textContent = schema.description;
+  label.append(input, hint);
+  return label;
+}
+
+function readAnalysis(id: TableId, form: HTMLFormElement) {
+  const input = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
+  const numbers = (name: string) => {
+    const value = input(name).value.trim();
+    return value ? value.split(/\s*,\s*|\s+/).map(token => token ? Number(token) : NaN) : [];
+  };
+  const code = () => input("compartmentCode").value === "" ? null : input("compartmentCode").valueAsNumber;
+  const radial = () => {
+    const center = numbers("centerUm");
+    let centerUm: Point | null = null;
+    if (center.length) {
+      if (center.length !== 3) throw new Error("Center must contain three coordinates.");
+      centerUm = [center[0], center[1], center[2]];
+    }
+    return { centerUm, compartmentCode: code() };
+  };
+  // Capture all parameter values before a batch starts.
+  switch (id) {
+    case "sholl_crossings": {
+      const options = { ...radial(), radiiUm: numbers("radiiUm") };
+      return (cell: CellInput) => shollCrossings(parseSwc(cell.text), String(cell.id), options);
+    }
+    case "radial_cable_length": {
+      const options = { ...radial(), shellEdgesUm: numbers("shellEdgesUm") };
+      return (cell: CellInput) => radialCableLength(parseSwc(cell.text), String(cell.id), options);
+    }
+    case "terminal_path_lengths": {
+      const options = { compartmentCode: code() };
+      return (cell: CellInput) => terminalPathLengths(parseSwc(cell.text), String(cell.id), options);
+    }
+    case "bifurcation_angles": {
+      const options = { includeRootFork: input("includeRootFork").checked };
+      return (cell: CellInput) => bifurcationAngles(parseSwc(cell.text), String(cell.id), options);
+    }
+  }
+}
+
+function option(value: string, label: string): HTMLOptionElement {
+  return new Option(label, value);
+}
+
+/** Mount the Analysis forms and show completed, unpooled engine tables for the current PMID. */
+export function mountAnalysis(
+  sourceFor: (scope: Scope) => Source,
+  currentPmid: () => string | null,
+  revealResults: () => void,
+): { refresh: () => void } {
+  const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const forms = get("analysis-forms");
+  const scope = get<HTMLSelectElement>("analysis-source");
+  const status = get("analysis-status");
+  const empty = get("analysis-empty");
+  const resultPanel = get("analysis-results");
+  const result = get<HTMLSelectElement>("analysis-result");
+  const cellSelector = get<HTMLSelectElement>("analysis-cell");
+  const summary = get("analysis-result-summary");
+  const parameters = get("analysis-parameters");
+  const tableContainer = get("analysis-table-scroll");
+  const runsByPmid = new Map<string, Map<string, Run>>();
+  const buttons: HTMLButtonElement[] = [];
+  let running = false;
+
+  const runs = () => runsByPmid.get(currentPmid() ?? "");
+  const selectedRun = () => runs()?.get(result.value);
+  const currentScope = () => scope.value === "cohort" ? "cohort" : "selected";
+
+  function renderCell(): void {
+    const run = selectedRun();
+    const cell = run?.cells.find(item => String(item.id) === cellSelector.value);
+    if (!run || !cell) return;
+    const { table } = cell;
+    const columns = table.columns.filter(column => column.show_in_gui && column.name !== "cell_id");
+    const limit = 25;
+    summary.textContent = `${run.cells.length} SWC(s) · ${table.rows.length} rows for this SWC · ${table.row_grain}`
+      + (table.rows.length > limit ? ` · showing first ${limit}` : "")
+      + (table.diagnostics.length ? ` · ${table.diagnostics.length} diagnostics` : "");
+    parameters.textContent = JSON.stringify(table.parameters, null, 2);
+    const grid = document.createElement("table");
+    const head = grid.createTHead().insertRow();
+    for (const column of columns) {
+      const th = document.createElement("th");
+      th.scope = "col";
+      th.textContent = column.axis_label;
+      th.title = column.description;
+      head.append(th);
+    }
+    const body = grid.createTBody();
+    for (const row of table.rows.slice(0, limit)) {
+      const tr = body.insertRow();
+      for (const column of columns) tr.insertCell().textContent = String(row[column.name] ?? "—");
+    }
+    tableContainer.replaceChildren(grid);
+  }
+
+  function renderRun(): void {
+    const run = selectedRun();
+    cellSelector.replaceChildren(...(run?.cells.map(cell => option(String(cell.id), cell.name)) ?? []));
+    renderCell();
+  }
+
+  function renderResults(activeKey = ""): void {
+    const available = runs();
+    const hasResults = !!available?.size;
+    empty.hidden = hasResults;
+    resultPanel.hidden = !hasResults;
+    result.replaceChildren(...Array.from(available ?? [], ([id, run]) => option(id, run.label)));
+    if (available?.has(activeKey)) result.value = activeKey;
+    renderRun();
+  }
+
+  function refresh(): void {
+    const source = sourceFor(currentScope());
+    for (const button of buttons) button.disabled = running || "reason" in source;
+    if (!running) status.textContent = "reason" in source ? source.reason
+      : `Ready · ${source.cells.length} SWC(s)`;
+  }
+
+  async function runAnalysis(id: TableId, form: HTMLFormElement): Promise<void> {
+    if (running) return;
+    const selectedScope = currentScope();
+    const source = sourceFor(selectedScope);
+    if ("reason" in source) return;
+    running = true;
+    refresh();
+    const cells: Run["cells"] = [];
+    try {
+      const analyze = readAnalysis(id, form);
+      let lastYield = performance.now();
+      for (const cell of source.cells) {
+        status.textContent = `Analyzing ${cells.length + 1} of ${source.cells.length} SWCs…`;
+        try {
+          cells.push({ id: cell.id, name: cell.name, table: analyze(cell) });
+        } catch (error) {
+          throw new Error(`${cell.name}: ${error instanceof Error ? error.message : String(error)}`);
+        }
+        if (performance.now() - lastYield >= 12 && cells.length < source.cells.length) {
+          await new Promise<void>(resolve => setTimeout(resolve, 0));
+          if (currentPmid() !== source.pmid) return;
+          lastYield = performance.now();
+        }
+      }
+      const available = runsByPmid.get(source.pmid) ?? new Map<string, Run>();
+      const key = `${id}:${selectedScope === "cohort" ? "cohort" : cells[0].id}`;
+      const label = `${analysisLabels[id]} · ${selectedScope === "cohort" ? "Full cohort" : cells[0].name}`;
+      available.set(key, { cells, label });
+      runsByPmid.set(source.pmid, available);
+      renderResults(key);
+      revealResults();
+      status.textContent = `Analyzed ${cells.length} SWC(s).`;
+    } catch (error) {
+      status.textContent = error instanceof Error ? error.message : String(error);
+    } finally {
+      const message = status.textContent;
+      running = false;
+      refresh();
+      if (currentPmid() === source.pmid) status.textContent = message;
+    }
+  }
+
+  for (const id of Object.keys(analysisLabels) as TableId[]) {
+    const form = document.createElement("form");
+    const group = document.createElement("fieldset");
+    const title = document.createElement("legend");
+    const button = document.createElement("button");
+    title.textContent = analysisLabels[id];
+    button.type = "submit";
+    button.textContent = "Run analysis";
+    group.append(title, ...parameterSchemas[id].map(parameterInput), button);
+    form.append(group);
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      void runAnalysis(id, form);
+    });
+    forms.append(form);
+    buttons.push(button);
+  }
+  scope.addEventListener("change", refresh);
+  result.addEventListener("change", renderRun);
+  cellSelector.addEventListener("change", renderCell);
+  let previousPmid: string | null = null;
+  return {
+    refresh() {
+      const pmid = currentPmid();
+      if (pmid !== previousPmid) {
+        previousPmid = pmid;
+        renderResults();
+      }
+      refresh();
+    },
+  };
+}

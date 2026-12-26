@@ -14,6 +14,7 @@ import {
 import type { NeuroMorphoNeuron } from "../neuromorpho/types.ts";
 import { COMPARTMENT_LABELS, SwcGrid, SwcViewer } from "../swc-viewer/index.ts";
 import type { SwcQaReport } from "../swc-viewer/index.ts";
+import { mountAnalysis } from "./analysis.ts";
 
 function requireEl<T extends Element>(selector: string): T {
   const el = document.querySelector<T>(selector);
@@ -144,6 +145,7 @@ let galleryStatus = "";
 let galleryPaused = false;
 let gallery: SwcGrid | undefined;
 let loadedPmid: string | null = null;
+let expectedCatalogSize = 0;
 
 function syncShareUrl(): void {
   const url = new URL(window.location.href);
@@ -360,6 +362,7 @@ function markSelectedRow(neuronId: number | null, reveal = false): void {
   selectedNeuronEl.textContent = name;
   selectedNeuronEl.title = name;
   fileSelectionEl.textContent = name || "No SWC selected.";
+  analysis.refresh();
   for (const row of tableBody.querySelectorAll("tr[data-neuron-id]")) {
     if (!(row instanceof HTMLTableRowElement)) continue;
     const selected = Number(row.dataset.neuronId) === neuronId;
@@ -377,6 +380,7 @@ async function onFetchPmid(restore?: { neuron: number; gallery: boolean }): Prom
   viewerEl.style.visibility = "hidden";
   fetchBtn.disabled = true;
   loadedPmid = null;
+  expectedCatalogSize = 0;
   markSelectedRow(null);
   clearGallery();
   sortKey = null;
@@ -394,6 +398,7 @@ async function onFetchPmid(restore?: { neuron: number; gallery: boolean }): Prom
     renderTableHeader();
     fillNeuronTable();
     const total = result.page?.totalElements ?? neurons.length;
+    expectedCatalogSize = total;
     collectionSummary.textContent = `PMID ${pmid} · ${neurons.length} neurons`;
     setStatus(total === neurons.length
       ? `${total} neurons found`
@@ -418,6 +423,7 @@ async function onFetchPmid(restore?: { neuron: number; gallery: boolean }): Prom
   } finally {
     fetchBtn.disabled = false;
     syncGalleryControls();
+    analysis.refresh();
   }
 }
 
@@ -448,6 +454,7 @@ async function showSelectedSwc(): Promise<void> {
     if (signal.aborted) return;
     applySwcText(text, `${neuron.neuron_name}.CNG.swc`);
     singleSwc = { id: neuron.neuron_id, text, analysis: qaEl.textContent ?? "" };
+    analysis.refresh();
     viewerEl.style.visibility = "";
     setStatus("SWC loaded");
   } catch (error) {
@@ -639,6 +646,7 @@ function storeGallerySwc(grid: SwcGrid, neuron: NeuroMorphoNeuron, swc: string):
     analysis: formatQa(qa, `${neuron.neuron_name}.CNG.swc`),
   });
   galleryStates.set(neuron.neuron_id, "loaded");
+  analysis.refresh();
 }
 
 // Before bulk loading, a restored gallery can fetch just the selected cell.
@@ -776,6 +784,36 @@ galleryLineWidth.addEventListener("change", () => {
   galleryLineWidth.value = String(galleryLineWidthPx);
   gallery?.setLineWidth(galleryLineWidthPx);
 });
+
+const analysis = mountAnalysis(scope => {
+  if (!loadedPmid || !neurons.length) return { reason: "Fetch a PMID to analyze SWCs." };
+  if (scope === "selected") {
+    const neuron = neurons.find(item => item.neuron_id === selectedId);
+    if (!neuron) return { reason: "Select an SWC in the catalog or gallery." };
+    const text = gallerySwcs.get(neuron.neuron_id)?.text
+      ?? (singleSwc?.id === neuron.neuron_id ? singleSwc.text : undefined);
+    if (text === undefined) return { reason: "Wait for the selected SWC to load." };
+    return { pmid: loadedPmid, cells: [{ id: neuron.neuron_id, name: neuron.neuron_name, text }] };
+  }
+  if (neurons.length !== expectedCatalogSize) {
+    return { reason: `The catalog is incomplete (${neurons.length} of ${expectedCatalogSize} neurons).` };
+  }
+  if (gallerySwcs.size !== neurons.length) {
+    return { reason: `Load the full gallery first (${gallerySwcs.size} of ${neurons.length} SWCs ready).` };
+  }
+  return {
+    pmid: loadedPmid,
+    cells: neurons.map(neuron => ({
+      id: neuron.neuron_id,
+      name: neuron.neuron_name,
+      text: gallerySwcs.get(neuron.neuron_id)!.text,
+    })),
+  };
+}, () => loadedPmid, () => {
+  openPlots(true);
+  syncShareUrl();
+});
+analysis.refresh();
 
 const sharedState = new URLSearchParams(window.location.search);
 const sharedPmid = sharedState.get("pmid");
