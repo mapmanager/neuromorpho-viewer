@@ -3,8 +3,9 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { buildNeuronSceneGroup } from "./geometry.ts";
+import { OptionsPanel } from "./OptionsPanel.ts";
 import { parseSwc } from "./parseSwc.ts";
-import { DEFAULT_COMPARTMENT_COLORS, type RenderMode, type SwcQaReport } from "./types.ts";
+import { DEFAULT_COMPARTMENT_COLORS, type RenderMode, type SwcDisplay, type SwcQaReport } from "./types.ts";
 
 /** Grid placement and independent offsets in CSS pixels and SWC micrometers. */
 export interface SwcGridPlacement {
@@ -33,7 +34,9 @@ interface Tile {
 export class SwcGrid {
   private readonly renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
   private readonly background = new THREE.Color(0x0f172a);
-  private lineWidthPx = 2;
+  /** Shared by all tiles, and used for tiles added later. */
+  private display: SwcDisplay = { renderMode: "lines", lineWidthPx: 2, scalebarVisible: false };
+  private optionsPanel: OptionsPanel | undefined;
   private readonly tiles = new Map<string, Tile>();
   private selected: string | null = null;
   private frame = 0;
@@ -62,6 +65,8 @@ export class SwcGrid {
     const canvas = this.renderer.domElement;
     Object.assign(canvas.style, { position: "fixed", inset: "0", pointerEvents: "none" });
     canvas.setAttribute("aria-hidden", "true");
+    // A restored context starts blank, and tiles are only drawn on request.
+    canvas.addEventListener("webglcontextrestored", this.invalidate);
     host.prepend(canvas);
     this.layoutObserver.observe(host);
     if (clip) this.layoutObserver.observe(clip);
@@ -85,7 +90,7 @@ export class SwcGrid {
     const message = document.createElement("p");
     element.append(message);
     const scale = document.createElement("span");
-    Object.assign(scale.style, { display: "none", position: "relative", borderBottom: "2px solid currentColor" });
+    Object.assign(scale.style, { display: this.display.scalebarVisible ? "inline-block" : "none", position: "relative", borderBottom: "2px solid currentColor" });
     element.append(scale);
     const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 20000);
     camera.position.z = 300;
@@ -106,7 +111,7 @@ export class SwcGrid {
     const light = new THREE.DirectionalLight(0xffffff, 1.5);
     light.position.set(1, 1, 2);
     scene.add(light);
-    this.tiles.set(id, { element, surface, message, scale, camera, controls, scene, placement, mode: "lines", hidden: new Set() });
+    this.tiles.set(id, { element, surface, message, scale, camera, controls, scene, placement, mode: this.display.renderMode, hidden: new Set() });
     this.host.append(element);
     this.invalidate();
     if (text !== undefined) this.load(id, text);
@@ -128,14 +133,67 @@ export class SwcGrid {
    */
   setLineWidth(px: number): void {
     if (!Number.isFinite(px) || px <= 0) throw new RangeError("Line width must be positive and finite");
-    if (px === this.lineWidthPx) return;
-    this.lineWidthPx = px;
+    if (px === this.display.lineWidthPx) return;
+    this.display.lineWidthPx = px;
+    this.syncOptions();
     for (const tile of this.tiles.values()) {
       if (!tile.model) continue;
       for (const object of tile.model.byType.values()) {
         if (object instanceof LineSegments2) object.material.linewidth = px;
       }
     }
+    this.invalidate();
+  }
+
+  /** Return how the gallery is drawn, to restore it in another gallery with {@link setDisplay}. */
+  getDisplay(): SwcDisplay { return { ...this.display }; }
+
+  /**
+   * Change how every tile is drawn, including tiles added later.
+   * @param changes - Settings to change. Others stay as they are.
+   * @throws If the line width is nonfinite or nonpositive.
+   */
+  setDisplay(changes: Partial<SwcDisplay>): void {
+    const { renderMode, lineWidthPx, scalebarVisible } = changes;
+    if (lineWidthPx !== undefined) this.setLineWidth(lineWidthPx);
+    if (renderMode !== undefined) {
+      this.display.renderMode = renderMode;
+      for (const id of this.tiles.keys()) this.setRenderMode(id, renderMode);
+    }
+    if (scalebarVisible !== undefined) {
+      this.display.scalebarVisible = scalebarVisible;
+      for (const id of this.tiles.keys()) this.setScalebarVisible(id, scalebarVisible);
+    }
+    this.syncOptions();
+  }
+
+  /**
+   * Add an Options button that controls every tile.
+   * @param container - Positioned element above the gallery. The button sits at its top right.
+   */
+  showOptions(container: HTMLElement): void {
+    this.optionsPanel ??= new OptionsPanel(container, {
+      setRenderMode: renderMode => this.setDisplay({ renderMode }),
+      setLineWidth: lineWidthPx => this.setDisplay({ lineWidthPx }),
+      setScalebarVisible: scalebarVisible => this.setDisplay({ scalebarVisible }),
+      resetView: () => this.resetAllViews(),
+    });
+    this.syncOptions();
+  }
+
+  private syncOptions(): void {
+    if (!this.optionsPanel) return;
+    const types = new Set([...this.tiles.values()].flatMap(tile => tile.parsed?.qa.typesPresent ?? []));
+    this.optionsPanel.sync(this.display, [...types].sort((a, b) => a - b), DEFAULT_COMPARTMENT_COLORS);
+  }
+
+  /**
+   * Put the tiles in a new order without reloading them.
+   * @param ids - Tile IDs in display order. Tiles not listed keep their order, before these.
+   * @throws If an ID is unknown.
+   */
+  reorder(ids: readonly string[]): void {
+    this.host.append(...ids.map(id => this.tile(id).element));
     this.invalidate();
   }
 
@@ -163,6 +221,7 @@ export class SwcGrid {
     tile.parsed = parsed;
     tile.message.textContent = "";
     this.resetView(id);
+    this.syncOptions();
     this.invalidate();
     return parsed.qa;
   }
@@ -223,6 +282,9 @@ export class SwcGrid {
   /** Restore the initial viewing angle and fit. */
   resetView(id: string): void { this.frameTile(this.tile(id), true); }
 
+  /** Restore the initial viewing angle and fit of every tile. */
+  resetAllViews(): void { for (const id of this.tiles.keys()) this.resetView(id); }
+
   /** Remove a tile and release its rendering and input resources. */
   remove(id: string): void {
     const tile = this.tile(id);
@@ -236,6 +298,7 @@ export class SwcGrid {
 
   /** Unmount the gallery and release the shared renderer. */
   dispose(): void {
+    this.optionsPanel?.dispose();
     this.layoutObserver.disconnect();
     window.removeEventListener("scroll", this.invalidate, true);
     window.removeEventListener("resize", this.invalidate);
@@ -320,7 +383,7 @@ export class SwcGrid {
       }
       if (!tile.model) {
         tile.model = buildNeuronSceneGroup(tile.parsed, DEFAULT_COMPARTMENT_COLORS, tile.mode, 6, {
-          lineWidthPx: this.lineWidthPx,
+          lineWidthPx: this.display.lineWidthPx,
         });
         const offset = tile.placement.micrometers;
         tile.model.root.position.set(offset?.x ?? 0, offset?.y ?? 0, 0);

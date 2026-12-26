@@ -15,6 +15,7 @@ export {
   DEFAULT_COMPARTMENT_COLORS,
   type ParsedSwc,
   type RenderMode,
+  type SwcDisplay,
   type SomaProxy,
   type SwcEdge,
   type SwcNode,

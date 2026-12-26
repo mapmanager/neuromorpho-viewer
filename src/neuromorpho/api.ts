@@ -1,3 +1,4 @@
+import { CHOLINERGIC_COLUMN, cholinergicLabel, hasCholinergicLabels } from "./cholinergic.ts";
 import type {
   NeuroMorphoMorphometry,
   NeuroMorphoNeuron,
@@ -31,17 +32,6 @@ function joinList(value: string[] | null | undefined): string {
   return value?.length ? value.join(", ") : "—";
 }
 
-/**
- * Map NeuroMorpho `cell_type` tokens to Ch+/Ch-.
- * Check Non-cholinergic before cholinergic (substring trap).
- */
-export function cholinergicLabel(neuron: NeuroMorphoNeuron): string {
-  const types = neuron.cell_type ?? [];
-  if (types.includes("Non-cholinergic")) return "Ch-";
-  if (types.includes("cholinergic")) return "Ch+";
-  return "—";
-}
-
 export type NeuronTableColumn = {
   key: string;
   label: string;
@@ -50,8 +40,8 @@ export type NeuronTableColumn = {
   kind?: "text" | "link";
 };
 
-/** Curated columns for the neuron browser table. */
-export const NEURON_TABLE_COLUMNS: ReadonlyArray<NeuronTableColumn> = [
+/** Catalog columns shared by every collection. */
+const NEURON_TABLE_COLUMNS: ReadonlyArray<NeuronTableColumn> = [
   {
     key: "nmo",
     label: "NMO",
@@ -64,11 +54,6 @@ export const NEURON_TABLE_COLUMNS: ReadonlyArray<NeuronTableColumn> = [
   { key: "species", label: "species", value: (n) => n.species ?? "—" },
   { key: "strain", label: "strain", value: (n) => n.strain ?? "—" },
   {
-    key: "cholinergic",
-    label: "Ch+/Ch-",
-    value: (n) => cholinergicLabel(n),
-  },
-  {
     key: "brain_region",
     label: "brain_region",
     value: (n) => joinList(n.brain_region),
@@ -79,6 +64,23 @@ export const NEURON_TABLE_COLUMNS: ReadonlyArray<NeuronTableColumn> = [
     value: (n) => joinList(n.cell_type),
   },
 ];
+
+/** Catalog column for the one paper with Ch+/Ch- labels. See cholinergic.ts. */
+const CHOLINERGIC_TABLE_COLUMN: NeuronTableColumn = {
+  key: "cholinergic",
+  label: CHOLINERGIC_COLUMN,
+  value: (n) => cholinergicLabel(n) ?? "—",
+};
+
+/**
+ * Catalog columns for one collection.
+ * @param pmid - PMID the collection was fetched with, or null for local files.
+ */
+export function neuronTableColumns(pmid: string | null): readonly NeuronTableColumn[] {
+  if (!hasCholinergicLabels(pmid)) return NEURON_TABLE_COLUMNS;
+  return NEURON_TABLE_COLUMNS.flatMap((column) =>
+    column.key === "strain" ? [column, CHOLINERGIC_TABLE_COLUMN] : [column]);
+}
 
 export function cngSwcPath(neuron: NeuroMorphoNeuron): string {
   const archive = String(neuron.archive).toLowerCase();

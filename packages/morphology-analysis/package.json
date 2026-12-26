@@ -1,0 +1,19 @@
+{
+  "name": "@mapmanager/morphology-analysis",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-only",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "types": "./dist/index.d.ts",
+  "dependencies": {
+    "three": "0.182.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test src/*.test.ts",
+    "verify:rolemage": "node verify-rolemage.mjs"
+  }
+}

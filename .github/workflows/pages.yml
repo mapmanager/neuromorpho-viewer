@@ -1,17 +1,18 @@
+# Pull requests build and test everything. Only main is published.
 name: Deploy GitHub Pages
 
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  # Per branch, so a pull request cannot cancel a deployment of main.
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -20,6 +21,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Checkout MapManager Web Components
+        uses: actions/checkout@v4
+        with:
+          repository: mapmanager/mapmanager-web-components
+          ref: main
+          path: .mwc
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -33,11 +41,31 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Build NicePool Custom Element
+        working-directory: .mwc
+        run: |
+          npm ci
+          npm run build:element --workspace @mapmanager/nicepool
+
       - name: Build
         run: npm run build
         env:
           # Project Pages URL: https://mapmanager.github.io/neuromorpho-viewer/
           VITE_BASE: /neuromorpho-viewer/
+          NICEPOOL_ROOT: ${{ github.workspace }}/.mwc
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-docs.txt
+
+      # After the viewer, whose build empties dist.
+      - name: Build docs
+        run: |
+          python -m pip install -r requirements-docs.txt
+          mkdocs build --strict
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
@@ -46,7 +74,11 @@ jobs:
 
   deploy:
     needs: build
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

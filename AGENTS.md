@@ -22,7 +22,15 @@ Act as a **senior developer**:
 | `src/swc-viewer/` | Reusable Three.js SWC renderer (product library) |
 | `src/neuromorpho/` | NeuroMorpho.org HTTP helpers + catalog column config |
 | `src/demo/main.ts` | Demo shell: PMID fetch, table, wires API ↔ viewer |
+| `src/demo/analysis-run.ts` | Checks files and runs all analyses. No DOM access |
+| `src/demo/analysis.ts` | Analysis panel, settings, Run and Table lists |
+| `src/demo/analysis-results.ts` | NicePool adapter, starting plots, selection link |
+| `src/demo/example.ts`, `example-build.ts` | Ready-made example. The Vite build analyzes the cells stored in `examples/` |
+| `src/demo/local-swcs.ts` | Lists local SWC files as catalog entries |
+| `src/demo/saved-runs.ts` | Saved runs in IndexedDB. Loading never converts older runs |
+| `packages/morphology-analysis/` | Headless analysis. See its README and `docs/roadmap-morphology-analysis.md` |
 | `index.html` | Demo layout/CSS only |
+| `docs/`, `mkdocs.yml` | User docs (MkDocs). Update `docs/analysis-tables.md` when table columns change |
 | `fetch_neuromorpho.py` | Optional offline batch SWC fetch (Python) |
 
 Do not invent modules or cross-import NeuroMorpho types into `swc-viewer/`.
@@ -32,8 +40,9 @@ Do not invent modules or cross-import NeuroMorpho types into `swc-viewer/`.
 1. User enters PMID → **Fetch** → `fetchNeuronsByPmid` → catalog table.
 2. Row click → `fetchCngSwcText` + `fetchMorphometryById` in parallel.
 3. SWC text → `SwcViewer.loadSwcText` → parse → mesh → fit camera.
-4. Viewer Options chrome (on `SwcViewer`) controls tubes/lines, line width,
-   scale bar, reset view, and screenshots. Double-click the canvas also
+4. The Options panel (`OptionsPanel.ts`, shared by `SwcViewer` and `SwcGrid`)
+   controls tubes/lines, line width, scale bar and reset view. In the gallery
+   it changes every tile. Only `SwcViewer` offers screenshots. Double-click the canvas also
    calls `fitCamera` (same as Reset view). Dismiss Options via toggle,
    Close, or Esc (no click-away — table/catalog clicks must keep Options
    open across SWC swaps). Display state and Options open/closed are
@@ -42,7 +51,7 @@ Do not invent modules or cross-import NeuroMorpho types into `swc-viewer/`.
 
 ## SWC format
 
-Canonical format docs:
+Our description and known special cases: `docs/swc-format.md`. Canonical format docs:
 https://swc-specification.readthedocs.io/en/latest/index.html
 
 Parser contract: `src/swc-viewer/parseSwc.ts` (7 columns: id, type, x, y, z,

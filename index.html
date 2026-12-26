@@ -3,11 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>NeuroMorpho SWC Viewer</title>
+    <title>Neuron Morphology Viewer: 3D SWC, Sholl and Convex Hull Analysis</title>
+    <meta name="description" content="View neuron reconstructions (SWC files) in 3D in your browser. Load every cell of a paper from NeuroMorpho.Org by PMID, or open your own SWC files. Measure Sholl profiles, branching and convex hulls, and plot groups of cells." />
+    <link rel="canonical" href="https://mapmanager.github.io/neuromorpho-viewer/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Neuron Morphology Viewer: 3D SWC, Sholl and Convex Hull Analysis" />
+    <meta property="og:description" content="View neuron reconstructions (SWC files) in 3D in your browser. Load every cell of a paper from NeuroMorpho.Org by PMID, or open your own SWC files. Measure Sholl profiles, branching and convex hulls, and plot groups of cells." />
+    <meta property="og:url" content="https://mapmanager.github.io/neuromorpho-viewer/" />
     <style>
       html {
         color-scheme: dark;
         font-family: ui-sans-serif, system-ui, sans-serif;
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
         --bg: #0f172a;
         --bg-elevated: #0b1220;
         --bg-input: #020617;
@@ -60,13 +68,14 @@
       }
       #app-banner {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 0.75rem;
-        padding: 0.35rem 0.75rem;
+        gap: 0.45rem;
+        padding: 0.25rem 0.6rem;
         border-bottom: 1px solid var(--border);
         background: var(--bg-elevated);
-        min-height: 2.25rem;
+        min-height: 2rem;
       }
       #app-banner h1 {
         font-size: 0.95rem;
@@ -77,6 +86,15 @@
         display: flex;
         align-items: center;
         gap: 0.65rem;
+      }
+      #pmid { flex: 0 1 6.5rem; width: 6.5rem; }
+      #pmid-label { display: inline; }
+      #app-banner #pmid,
+      #fetch-pmid,
+      #open-swc,
+      #open-folder {
+        font-size: 0.8rem;
+        padding: 0.2rem 0.4rem;
       }
       #theme-toggle-label {
         display: flex;
@@ -129,7 +147,7 @@
         outline: 2px solid var(--link);
         outline-offset: 2px;
       }
-      #github-link {
+      #docs-link {
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -141,51 +159,120 @@
         background: var(--btn-bg);
         text-decoration: none;
       }
-      #github-link:hover {
+      #docs-link:hover {
         color: var(--link);
       }
-      #github-link svg {
+      #docs-link svg {
         width: 1rem;
         height: 1rem;
         fill: currentColor;
       }
       #app-body {
         display: grid;
-        grid-template-columns: min(var(--sidebar-width, 320px), 75%) 8px minmax(0, 1fr);
+        grid-template-columns: 2.75rem var(--left-pane, 0px) var(--left-divider, 0px)
+          minmax(0, 1fr) var(--right-divider, 0px) var(--right-pane, 0px);
         grid-template-rows: minmax(0, 1fr);
         min-height: 0;
         overflow: hidden;
       }
-      #sidebar {
+      #app-body:has(#sidebar:not([hidden])) {
+        --left-pane: min(var(--sidebar-width, 280px), 32%);
+        --left-divider: 8px;
+      }
+      #app-body:has(#pooled-plots:not([hidden])) {
+        --right-pane: min(var(--plots-width, min(420px, 42%)),
+          max(0px, calc(100% - 2.75rem - var(--left-pane, 0px) - var(--left-divider, 0px) - 8px)));
+        --right-divider: 8px;
+      }
+      #tool-rail {
         grid-column: 1;
-        padding: 1rem min(1rem, 5%);
         display: flex;
         flex-direction: column;
-        gap: 0.75rem;
+        align-items: center;
+        gap: 0.3rem;
+        padding: 0.35rem 0;
+        overflow: auto;
+        background: var(--bg-elevated);
+        border-right: 1px solid var(--border);
+      }
+      #tool-rail button {
+        display: grid;
+        place-items: center;
+        width: 2rem;
+        height: 2rem;
+        padding: 0;
+        flex-shrink: 0;
+      }
+      #tool-rail button[aria-expanded="true"] {
+        color: var(--link);
+        border-color: var(--link);
+      }
+      #tool-rail svg {
+        width: 1.1rem;
+        height: 1.1rem;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      #sidebar { grid-column: 2; }
+      .analysis-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.6rem 0; }
+      #analysis-settings label { display: block; margin: 0.5rem 0; }
+      #analysis-settings input,
+      #analysis-source { width: 100%; }
+      .result-row { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.4rem; }
+      .result-row[hidden] { display: none; }
+      .result-row label { flex: 0 0 auto; min-width: 2.6rem; }
+      .result-row select { flex: 1 1 0; min-width: 0; }
+      .result-row button { flex-shrink: 0; }
+      #analysis-result-note { font-size: 0.75rem; }
+      #saved-run-status { margin: 0 0 0.4rem; font-size: 0.75rem; }
+      #analysis-result-note:empty,
+      #saved-run-status:empty { display: none; }
+      #analysis-settings .hint { font-size: 0.75rem; }
+      #analysis-warnings { max-height: 14rem; margin: 0.4rem 0; padding-left: 1rem; overflow: auto; font-size: 0.75rem; }
+      #analysis-warnings button {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--link);
+        text-align: left;
+        overflow-wrap: anywhere;
+      }
+      /* NicePool takes exactly the height left below the lists. Each min-height: 0 lets it shrink. */
+      #pooled-plots:not([hidden]),
+      #analysis-results:not([hidden]) { display: flex; flex-direction: column; }
+      #analysis-results { flex: 1; min-height: 0; }
+      #nicepool-result:not([hidden]) { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); }
+      #nicepool-result nice-pool { min-width: 0; min-height: 0; container-type: inline-size; }
+      #sidebar-divider { grid-column: 3; }
+      #plots-divider { grid-column: 5; }
+      #pooled-plots { grid-column: 6; }
+      .side-panel {
+        padding: 0.6rem min(0.6rem, 5%);
         overflow: hidden auto;
         min-width: 0;
-        min-height: 0;
+        background: var(--bg-elevated);
+        overflow-wrap: anywhere;
       }
-      #sidebar[hidden] {
-        display: none;
+      .side-panel h3 { font-size: 0.8rem; margin: 0.9rem 0 0.3rem; }
+      .side-panel ul { padding-left: 1.2rem; }
+      .side-panel h2 {
+        font-size: 0.9rem;
+        margin: 0 0 0.65rem;
       }
-      #sidebar-divider {
-        grid-column: 2;
+      .pane-divider {
         cursor: col-resize;
         touch-action: none;
         border-left: 1px solid var(--border);
       }
-      #sidebar-divider:hover,
-      #sidebar-divider:focus-visible {
+      .pane-divider:hover,
+      .pane-divider:focus-visible {
         background: var(--border-strong);
         outline-offset: -2px;
       }
-      #toolbar-scroll {
-        display: flex;
-        flex-direction: column;
-        gap: 0.75rem;
-        flex: 1 0 auto;
-      }
+      #app-body > * { grid-row: 1; }
       .toolbar-section {
         display: flex;
         flex-direction: column;
@@ -199,14 +286,6 @@
         text-transform: uppercase;
         color: var(--fg-muted);
       }
-      .load-group {
-        display: flex;
-        flex-direction: column;
-        gap: 0.5rem;
-        padding: 0.65rem;
-        border: 1px solid var(--border-strong);
-        border-radius: 0.5rem;
-      }
       #analysis-panels {
         flex: 0 0 auto;
         display: flex;
@@ -217,8 +296,9 @@
         max-height: 18vh;
       }
       main {
-        grid-column: 3;
+        grid-column: 4;
         display: grid;
+        overflow: hidden;
         grid-template-rows: minmax(160px, 32vh) auto minmax(0, 1fr) auto;
         min-width: 0;
         min-height: 0;
@@ -228,30 +308,52 @@
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 0.5rem;
-        padding: 0.5rem;
-      }
-      #viewer-toolbar[hidden] {
-        display: none;
+        gap: 0.28rem;
+        padding: 0.28rem 0.4rem;
       }
       #viewer-toolbar button,
-      #gallery-controls button {
-        font-size: 0.8rem;
-        padding: 0.25rem 0.45rem;
+      .result-row button {
+        font-size: 0.78rem;
+        padding: 0.17rem 0.4rem;
       }
-      #gallery-width-control {
-        flex-direction: row;
+      #viewer-toolbar:has(#view-switch[hidden]) { display: none; }
+      #view-switch { display: inline-flex; }
+      #view-switch button:first-child { border-radius: 0.375rem 0 0 0.375rem; }
+      #view-switch button:last-child { border-radius: 0 0.375rem 0.375rem 0; border-left: 0; }
+      #view-switch button[aria-pressed="true"],
+      button.primary {
+        color: var(--bg);
+        background: var(--link);
+        border-color: var(--link);
+      }
+      #gallery-progress { width: 8rem; accent-color: var(--link); }
+      .centered-prompt {
+        grid-area: 3 / 1;
+        display: flex;
+        flex-direction: column;
         align-items: center;
-        font-size: 0.8rem;
-        white-space: nowrap;
+        justify-content: center;
+        gap: 0.9rem;
+        overflow: auto;
+        padding: 1rem;
+        text-align: center;
+        color: var(--fg-label);
       }
-      #gallery-line-width {
-        width: 3rem;
-        padding: 0.2rem;
-        color: var(--fg);
-        background: var(--bg-input);
-        border: 1px solid var(--border-strong);
-        border-radius: 0.375rem;
+      .centered-prompt[hidden] { display: none; }
+      .centered-prompt :is(h2, p) { margin: 0; }
+      .centered-prompt .row { justify-content: center; }
+      .centered-prompt a { color: var(--link); }
+      .centered-prompt button.primary { font-size: 1rem; padding: 0.6rem 1.2rem; }
+      /* Covers the empty catalog and viewer, but not the status line. */
+      #viewer-footer { grid-row: 4; }
+      #start-screen { grid-area: 1 / 1 / 4 / 2; z-index: 5; background: var(--bg); }
+      #gallery-options {
+        grid-area: 3 / 1;
+        position: relative;
+        align-self: start;
+        justify-self: end;
+        margin-right: 0.75rem; /* Clear of the scrollbar. */
+        z-index: 1;
       }
       #viewer,
       #gallery-scroll {
@@ -266,6 +368,7 @@
         clip-path: inset(0);
       }
       #catalog {
+        grid-area: 1 / 1;
         border-bottom: 1px solid var(--border);
         display: flex;
         flex-direction: column;
@@ -301,7 +404,7 @@
       }
       #neuron-table th,
       #neuron-table td {
-        padding: 0.35rem 0.55rem;
+        padding: 0.26rem 0.45rem;
         border-bottom: 1px solid var(--border-subtle);
         text-align: left;
         vertical-align: top;
@@ -339,6 +442,7 @@
         font-size: 0.65em;
       }
       #neuron-table tbody tr {
+        scroll-margin-top: 2rem; /* Keep a revealed row below the sticky header. */
         cursor: pointer;
       }
       #neuron-table tbody tr:hover {
@@ -431,6 +535,7 @@
         color: var(--fg-muted);
         line-height: 1.35;
       }
+      .hint button { margin: 0.5rem 0; }
       .hint p,
       .hint ul {
         margin: 0;
@@ -488,7 +593,16 @@
   </head>
   <body>
     <header id="app-banner">
-      <h1>SWC viewer</h1>
+      <h1>Neuron Morphology Viewer</h1>
+      <div class="row">
+        <label id="pmid-label" for="pmid">PMID</label>
+        <input id="pmid" type="text" value="39576005" inputmode="numeric" />
+        <button id="fetch-pmid" type="button">Fetch</button>
+        <button id="open-swc" type="button" title="Open one SWC file from this computer">Open SWC</button>
+        <button id="open-folder" type="button" title="Open a folder of SWC files, including its subfolders">Open folder</button>
+        <input id="file" type="file" accept=".swc,text/plain" aria-label="SWC file" hidden />
+        <input id="folder" type="file" webkitdirectory aria-label="Folder of SWC files" hidden />
+      </div>
       <div id="app-banner-actions">
         <label id="theme-toggle-label" title="Toggle light / dark theme">
           <span>Light</span>
@@ -503,16 +617,17 @@
           <span>Dark</span>
         </label>
         <a
-          id="github-link"
-          href="https://github.com/mapmanager/neuromorpho-viewer"
+          id="docs-link"
+          href="https://mapmanager.github.io/neuromorpho-viewer/docs/"
           target="_blank"
           rel="noopener noreferrer"
-          title="GitHub repository"
-          aria-label="Open GitHub repository"
+          title="Documentation"
+          aria-label="Open the documentation"
         >
-          <svg viewBox="0 0 16 16" aria-hidden="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
             <path
-              d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"
+              d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 0-7 .5-9 2zm0 0v14"
+              fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"
             />
           </svg>
         </a>
@@ -520,67 +635,110 @@
     </header>
 
     <div id="app-body">
-      <aside id="sidebar">
-        <div id="toolbar-scroll">
+      <nav id="tool-rail" aria-label="Viewer panels">
+        <button type="button" aria-label="Collection" title="Collection" aria-controls="collection-panel" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5h6l2 3h10v11z"/><path d="M7 13h10"/></svg>
+        </button>
+        <button type="button" aria-label="File" title="File" aria-controls="file-panel" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5zM14 3v5h5M8 12h8m-8 4h8"/></svg>
+        </button>
+        <button type="button" aria-label="Analysis" title="Analysis" aria-controls="analysis-panel" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h6m4 0h6M4 12h10m4 0h2M4 18h2m4 0h10M10 4v4m4 2v4m-8 2v4"/></svg>
+        </button>
+        <button id="toggle-plots" type="button" aria-label="Pooled plots" title="Pooled plots" aria-controls="pooled-plots" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M7 16l4-5 4 2 5-7"/></svg>
+        </button>
+        <button type="button" aria-label="Info" title="Info" aria-controls="info-panel" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/></svg>
+        </button>
+      </nav>
+      <aside id="sidebar" class="side-panel" hidden>
+        <section id="collection-panel" hidden>
+          <h2>Collection</h2>
+          <p id="collection-summary">No collection loaded.</p>
+          <a id="pubmed-link" href="#" target="_blank" rel="noopener noreferrer" hidden></a>
           <div class="hint">
             <p>
-              Fetch a journal PMID from NeuroMorpho.org, then click a row in the
-              catalog to load that cell’s <code>swc</code> file.<br />
-              Example PMIDs:
+              Enter a paper's PMID and press Fetch, then click a row to view that cell.
             </p>
-            <ul>
-              <li><code>39576005</code></li>
-              <li><code>25980955</code></li>
-            </ul>
+            <p>Try <code>39576005</code>, <code>25980955</code> or <code>32463356</code>.</p>
+            <button class="open-example" type="button">Explore an example</button>
+            <p>
+              The example is PMID 39576005,
+              <a href="https://doi.org/10.1002/cne.70001" target="_blank" rel="noopener noreferrer">Luo et al., 2024</a>.
+            </p>
           </div>
-
-          <section class="load-group" aria-label="Load SWC">
-            <label>
-              PMID
-              <span class="row">
-                <input id="pmid" type="text" value="39576005" inputmode="numeric" />
-                <button id="fetch-pmid" type="button">Fetch</button>
-              </span>
-            </label>
-            <a id="pubmed-link" href="#" target="_blank" rel="noopener noreferrer" hidden></a>
-            <!-- Local file open (restore later with #file handler in src/demo/main.ts):
-            <input id="file" type="file" accept=".swc,.CNG.swc,text/plain" aria-label="Open SWC file" />
-            -->
-          </section>
-          <section id="gallery-controls" class="load-group" aria-labelledby="gallery-controls-title">
-            <h2 id="gallery-controls-title" class="toolbar-section-title">Gallery</h2>
-            <div class="row">
-              <button id="load-gallery" type="button" disabled>Load gallery</button>
-              <button id="stop-gallery" type="button" disabled>Stop downloads</button>
-              <button id="retry-gallery" type="button" disabled>Retry failed</button>
-              <button id="toggle-gallery" type="button" disabled>Show gallery</button>
-            </div>
-          </section>
-        </div>
-
-        <div id="analysis-panels" class="toolbar-section" aria-labelledby="meta-section-title">
-          <h2 id="meta-section-title" class="toolbar-section-title">Metadata</h2>
+        </section>
+        <section id="file-panel" hidden>
+          <h2>File</h2>
+          <p id="file-selection">No SWC selected.</p>
+          <div id="analysis-panels" class="toolbar-section">
+            <details>
+              <summary>NeuroMorpho JSON</summary>
+              <pre id="meta-raw">—</pre>
+            </details>
+            <details id="morphometry-details">
+              <summary>NeuroMorpho Morphometry</summary>
+              <pre id="morphometry">Select a catalog neuron to load NeuroMorpho Measurements.</pre>
+            </details>
+            <details id="swc-text-details">
+              <summary>Loaded SWC</summary>
+              <pre id="swc-text">No morphology loaded.</pre>
+            </details>
+            <details id="local-analysis-details">
+              <summary>SWC check</summary>
+              <pre id="qa">No morphology loaded.</pre>
+            </details>
+          </div>
+        </section>
+        <section id="analysis-panel" hidden>
+          <h2>Analysis</h2>
+          <label>Source
+            <select id="analysis-source">
+              <option value="selected">Selected SWC</option>
+              <option value="cohort">Full cohort</option>
+            </select>
+          </label>
+          <div class="analysis-actions">
+            <button id="check-swcs" type="button">Check SWC files</button>
+            <button id="run-analyses" type="button">Run all analyses</button>
+          </div>
+          <p id="analysis-status" role="status"></p>
+          <div id="analysis-check" hidden>
+            <p id="analysis-check-summary"></p>
+            <ul id="analysis-warnings"></ul>
+          </div>
           <details>
-            <summary>NeuroMorpho JSON</summary>
-            <pre id="meta-raw">—</pre>
+            <summary>Settings</summary>
+            <form id="analysis-settings"></form>
           </details>
-          <details id="morphometry-details">
-            <summary>NeuroMorpho Morphometry</summary>
-            <pre id="morphometry">Select a catalog neuron to load NeuroMorpho Measurements.</pre>
-          </details>
-          <details id="swc-text-details">
-            <summary>Loaded SWC</summary>
-            <pre id="swc-text">No morphology loaded.</pre>
-          </details>
-          <details id="local-analysis-details">
-            <summary>Local SWC Analysis</summary>
-            <pre id="qa">No morphology loaded.</pre>
-          </details>
-        </div>
+        </section>
+        <section id="info-panel" hidden>
+          <h2>Info</h2>
+          <p>
+            Visualize, measure and compare neuron reconstructions in your browser. Files you
+            open from your computer are never uploaded.
+          </p>
+          <p>
+            <a href="https://mapmanager.github.io/neuromorpho-viewer/docs/" target="_blank" rel="noopener noreferrer">Read the documentation</a>
+            to get started and learn how each measurement is made.
+          </p>
+          <h3>About</h3>
+          <p>
+            Made by Robert H. Cudmore. More projects are at
+            <a href="https://mapmanager.net" target="_blank" rel="noopener noreferrer">mapmanager.net</a>.
+            Questions and suggestions:
+            <a href="mailto:robert.cudmore@gmail.com">robert.cudmore@gmail.com</a>
+          </p>
+          <p>
+            Cells come from
+            <a href="https://neuromorpho.org/" target="_blank" rel="noopener noreferrer">NeuroMorpho.Org</a>.
+            Please cite it and the original papers when you use them.
+          </p>
+        </section>
       </aside>
-      <div id="sidebar-divider" role="separator" tabindex="0"
-        aria-label="Resize sidebar" aria-orientation="vertical" aria-controls="sidebar"
-        aria-valuemin="0" aria-valuemax="75" aria-valuenow="0"></div>
+      <div id="sidebar-divider" class="pane-divider" role="separator" tabindex="0" hidden
+        aria-label="Resize left panel" aria-orientation="vertical" aria-controls="sidebar"></div>
 
       <main>
         <section id="catalog" aria-label="NeuroMorpho neuron catalog">
@@ -595,21 +753,69 @@
             </table>
           </div>
         </section>
-        <div id="viewer-toolbar" hidden>
-          <button id="reset-gallery-view" type="button" disabled>Reset view</button>
-          <label id="gallery-width-control">
-            Line width <input id="gallery-line-width" type="number" min="1" max="12" step="1" value="2" /> px
-          </label>
+        <div id="viewer-toolbar" aria-label="Gallery controls">
+          <div id="view-switch" role="group" aria-label="View" hidden>
+            <button id="single-view" type="button" aria-pressed="true">Single</button>
+            <button id="gallery-view" type="button" aria-pressed="false">Gallery</button>
+          </div>
+          <button id="load-gallery" type="button" hidden></button>
+          <progress id="gallery-progress" aria-label="Cells loaded" hidden></progress>
+          <button id="stop-gallery" type="button" hidden>Stop</button>
+          <button id="retry-gallery" type="button" hidden>Retry failed</button>
         </div>
         <div id="viewer"></div>
+        <section id="view-prompt" class="centered-prompt" hidden>
+          <button id="prompt-gallery" class="primary" type="button"></button>
+          <p>or click a row to view one cell</p>
+        </section>
         <section id="gallery-scroll" aria-label="SWC gallery" hidden>
           <div id="swc-gallery"></div>
+        </section>
+        <div id="gallery-options" hidden></div>
+        <section id="start-screen" class="centered-prompt" aria-labelledby="start-title">
+          <h2 id="start-title">Visualize, measure and compare neurons</h2>
+          <button class="open-example primary" type="button">Explore an example</button>
+          <p>
+            136 mouse and monkey neurons, already measured and plotted. About 6 MB.<br />
+            <span class="hint">Cells from <a href="https://doi.org/10.1002/cne.70001" target="_blank" rel="noopener noreferrer">Luo et al., 2024</a>,
+            shared by <a href="https://neuromorpho.org/" target="_blank" rel="noopener noreferrer">NeuroMorpho.Org</a>
+            under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.</span>
+          </p>
+          <p>Or use your own</p>
+          <div class="row">
+            <button id="start-pmid" type="button">Enter a paper's PMID</button>
+            <button id="start-folder" type="button">Open a folder of SWC files</button>
+          </div>
         </section>
         <footer id="viewer-footer">
           <span id="selected-neuron"></span>
           <output id="status" role="status"></output>
         </footer>
       </main>
+      <div id="plots-divider" class="pane-divider" role="separator" tabindex="0" hidden
+        aria-label="Resize pooled plots" aria-orientation="vertical" aria-controls="pooled-plots"></div>
+      <aside id="pooled-plots" class="side-panel" aria-label="Pooled plots" hidden>
+        <p id="analysis-empty">Run an analysis to view its results.</p>
+        <div id="analysis-results" hidden>
+          <div class="result-row">
+            <label for="analysis-run">Run</label>
+            <select id="analysis-run"></select>
+            <button id="save-run" type="button" title="Save this run in this browser">Save</button>
+            <button id="delete-run" type="button" title="Delete this saved run">Delete</button>
+          </div>
+          <div class="result-row">
+            <label for="analysis-table">Table</label>
+            <select id="analysis-table"></select>
+            <span id="analysis-result-note" role="status"></span>
+          </div>
+          <div id="compartment-row" class="result-row" hidden>
+            <label for="analysis-compartment">Compartment</label>
+            <select id="analysis-compartment"></select>
+          </div>
+          <p id="saved-run-status" role="status"></p>
+          <div id="nicepool-result" hidden></div>
+        </div>
+      </aside>
     </div>
 
     <script type="module" src="/src/demo/main.ts"></script>

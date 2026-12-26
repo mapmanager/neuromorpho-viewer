@@ -1,0 +1,53 @@
+# Built into dist/docs, after the viewer, so one GitHub Pages site serves both.
+site_name: Neuron Morphology Viewer
+site_description: View neuron reconstructions (SWC files) in 3D, measure Sholl, branching and convex hulls, and plot groups of cells.
+site_url: https://mapmanager.github.io/neuromorpho-viewer/docs/
+repo_url: https://github.com/mapmanager/neuromorpho-viewer
+repo_name: mapmanager/neuromorpho-viewer
+docs_dir: docs
+site_dir: dist/docs
+
+nav:
+  - Home: index.md
+  - Analysis tables: analysis-tables.md
+  - Algorithms: algorithms.md
+  - SWC file format: swc-format.md
+  - Similar software: similar-software.md
+  - Development: development.md
+
+# Development notes that live beside the user pages.
+exclude_docs: |
+  roadmap-*.md
+
+theme:
+  name: material
+  features:
+    - navigation.top
+    - search.highlight
+    - search.suggest
+  palette:
+    # The first scheme is the default.
+    - scheme: slate
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+    - scheme: default
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+
+extra_css:
+  - extra.css
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - toc:
+      permalink: true
+
+validation:
+  links:
+    anchors: warn

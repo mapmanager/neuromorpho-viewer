@@ -1,0 +1,2 @@
+/* Keep column names in one piece. */
+.md-typeset td code { white-space: nowrap; }
