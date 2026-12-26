@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
-  bifurcationAngles, parseSwc, radialCableLength, shollCrossings, terminalPathLengths,
+  bifurcationAngles, cellMorphology, parseSwc, radialCableLength, shollCrossings, terminalPathLengths,
 } from "@mapmanager/morphology-analysis";
 
 const directory = process.argv[2];
@@ -16,6 +16,9 @@ let samples = 0;
 let tips = 0;
 let forks = 0;
 let rootForks = 0;
+let primaries = 0;
+let branchPoints = 0;
+let somaZoneForks = 0;
 let crossings = 0;
 let maxCableError = 0;
 for (const file of files) {
@@ -60,10 +63,16 @@ for (const file of files) {
     crossings += row.crossing_count;
   }
   assert.equal(sholl.rows.at(-1).crossing_count, 0, file);
+  const [cell] = cellMorphology(tree, file).rows;
+  primaries += cell.primary_process_count;
+  branchPoints += cell.branch_point_count;
+  somaZoneForks += cell.soma_zone_fork_count;
+  assert.ok(Math.abs(cell.cable_length_um - cable) <= 1e-8 + 1e-12 * cable, file);
   tips += paths.rows.length;
   forks += angles.rows.length;
   rootForks += angles.rows.filter(row => row.is_root_fork).length;
 }
-assert.deepEqual({ samples, tips, forks, rootForks },
-  { samples: 383089, tips: 1502, forks: 1366, rootForks: 110 });
-console.log({ cells: files.length, samples, tips, forks, rootForks, crossings, maxCableErrorUm: maxCableError });
+assert.deepEqual({ samples, tips, forks, rootForks, primaries, branchPoints, somaZoneForks },
+  { samples: 383089, tips: 1502, forks: 1080, rootForks: 0,
+    primaries: 422, branchPoints: 1080, somaZoneForks: 286 });
+console.log({ cells: files.length, samples, tips, forks, rootForks, primaries, branchPoints, somaZoneForks, crossings, maxCableErrorUm: maxCableError });

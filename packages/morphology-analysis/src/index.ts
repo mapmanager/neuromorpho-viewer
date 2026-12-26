@@ -2,31 +2,83 @@
 
 import type { Morphology, SwcNode } from "./swc.ts";
 import {
-  type AnalysisTable, type AngleOptions, type Diagnostic, type RadialOptions,
-  type ShellOptions, type ShollOptions, type TerminalOptions, table, validateOptions,
+  type AnalysisTable, type Diagnostic, type RadialOptions, type ShellOptions, type ShollOptions,
+  type SomaZoneOptions, type TerminalOptions, table, validateOptions,
 } from "./schema.ts";
 import {
   BOUNDARY_TOLERANCE_UM, distanceAt, incidentSide, interiorCrossings, norm,
   openingAngle, radialSegment, subtract,
 } from "./geometry.ts";
+import { countBranching } from "./branching.ts";
+import { convexHull, maxDiameter, projectedAreaXY } from "./hull.ts";
+import { DEFAULT_SOMA_ZONE_UM, cableLength, neuriteEdges, resolveSoma } from "./soma.ts";
 
+export { checkSwc, type SomaKind, type SwcCheck, type SwcWarning } from "./soma.ts";
 export { parseSwc, type Morphology, type Point, type SwcNode } from "./swc.ts";
 export { parameterSchemas, PARAMETER_SCHEMA_VERSION } from "./schema.ts";
 export type {
-  AnalysisTable, AngleOptions, ColumnSchema, Diagnostic, ParameterSchema, RadialOptions,
-  ShellOptions, ShollOptions, TableId, TableValue, TerminalOptions,
+  AnalysisTable, ColumnSchema, Diagnostic, ParameterSchema, RadialOptions,
+  ShellOptions, ShollOptions, SomaZoneOptions, TableId, TableValue, TerminalOptions,
 } from "./schema.ts";
 
+/**
+ * Summarize branching and size in one row per cell.
+ * The hull covers every neurite sample plus the soma center, so the way a file
+ * writes its soma does not change the result. 3D hull values are null when flat.
+ * @throws If options violate the parameter schema.
+ */
+export function cellMorphology(morphology: Morphology, cellId: string, options: SomaZoneOptions = {}): AnalysisTable {
+  validateOptions("cell_morphology", options);
+  const somaZoneUm = options.somaZoneUm ?? DEFAULT_SOMA_ZONE_UM;
+  const soma = resolveSoma(morphology, somaZoneUm);
+  const neurites = morphology.nodes.filter(node => node.type !== 1).map(node => node.point);
+  const points = [...neurites, soma.center];
+  const hull = convexHull(points);
+  const extent = (axis: 0 | 1 | 2) => {
+    let low = Infinity;
+    let high = -Infinity;
+    for (const point of points) {
+      low = Math.min(low, point[axis]);
+      high = Math.max(high, point[axis]);
+    }
+    return high - low;
+  };
+  const branching = countBranching(morphology, soma);
+  const cable = cableLength(morphology);
+  return table("cell_morphology", cellId, {
+    somaZoneUm, somaKind: soma.kind, somaCenterUm: [...soma.center],
+  }, [{ key: [], values: {
+    primary_process_count: branching.primaryProcesses,
+    branch_point_count: branching.branchPoints,
+    first_order_process_count: branching.firstOrderProcesses,
+    second_order_process_count: branching.secondOrderProcesses,
+    branch_points_per_primary: branching.primaryProcesses ? branching.branchPoints / branching.primaryProcesses : null,
+    tip_count: branching.tips,
+    soma_zone_fork_count: branching.somaZoneForks,
+    cable_length_um: cable,
+    hull_volume_um3: hull?.volume ?? null,
+    hull_area_um2: hull?.area ?? null,
+    hull_sphericity: hull && Math.cbrt(Math.PI) * Math.cbrt(6 * hull.volume) ** 2 / hull.area,
+    projected_area_um2: projectedAreaXY(points),
+    max_diameter_um: maxDiameter(hull ? hull.triangles.flat() : points),
+    extent_x_um: extent(0), extent_y_um: extent(1), extent_z_um: extent(2),
+    centroid_distance_um: hull && norm(subtract(hull.centroid, soma.center)),
+    // 1 µm of cable per µm³ is 1e6 mm per mm³.
+    cable_density_mm_per_mm3: hull && cable / hull.volume * 1e6,
+  } }]);
+}
+
 function radialInput(morphology: Morphology, options: RadialOptions) {
-  const center = options.centerUm ?? morphology.root.point;
+  const soma = resolveSoma(morphology);
+  const center = options.centerUm ?? soma.center;
   const code = options.compartmentCode ?? null;
-  const segments = morphology.nodes.slice(1).flatMap(child => {
-    if (child.type === 1 || (code !== null && child.type !== code)) return [];
-    const parent = morphology.byId.get(child.parentId)!;
+  const segments = neuriteEdges(morphology).flatMap(({ parent, child }) => {
+    if (code !== null && child.type !== code) return [];
     const segment = radialSegment(parent.point, child.point, center);
     return segment ? [{ ...segment, parentId: parent.id, childId: child.id }] : [];
   });
-  return { segments, code, center, centerSource: options.centerUm ? "explicit" : "swc_root" };
+  return { segments, code, center,
+    centerSource: options.centerUm ? "explicit" : soma.kind === "none" ? "swc_root" : "soma_mean" };
 }
 
 function radialExtent(segments: ReturnType<typeof radialInput>["segments"]): number {
@@ -36,8 +88,8 @@ function radialExtent(segments: ReturnType<typeof radialInput>["segments"]): num
 }
 
 // End beyond the farthest included endpoint and bound the grid size for extreme extents.
-function defaultRadialGrid(extent: number): number[] {
-  const step = Math.max(10, Math.ceil(extent / 10_000) * 10);
+function defaultRadialGrid(extent: number, requestedStep = 10): number[] {
+  const step = requestedStep * Math.max(1, Math.ceil(extent / (requestedStep * 1000)));
   const count = Math.floor(extent / step) + 1;
   if (!Number.isFinite(step) || !Number.isFinite(count * step)) {
     throw new RangeError("Cable extent is too large to generate an automatic radial grid.");
@@ -46,19 +98,31 @@ function defaultRadialGrid(extent: number): number[] {
 }
 
 /**
- * Resolve a common Sholl grid for a cohort before measuring any crossings.
- * An explicit grid is retained. Otherwise the grid spans the farthest selected
- * cable endpoint across all morphologies, using the same center rule for each.
- * @throws If options violate the Sholl parameter schema.
+ * Resolve one radial grid for a cohort before measuring any cell.
+ * It spans the farthest selected cable endpoint across all morphologies, using
+ * the same center rule for each. Use the radii for Sholl, and with a leading
+ * zero as shell boundaries.
+ * @throws If options violate the radial parameter schema.
  */
-export function resolveShollRadii(morphologies: Iterable<Morphology>, options: ShollOptions = {}): number[] {
+export function resolveRadialGrid(morphologies: Iterable<Morphology>, options: RadialOptions = {}): number[] {
   validateOptions("sholl_crossings", options);
-  if (options.radiiUm) return [...options.radiiUm];
   let extent = 0;
   for (const morphology of morphologies) {
     extent = Math.max(extent, radialExtent(radialInput(morphology, options).segments));
   }
-  return defaultRadialGrid(extent);
+  return defaultRadialGrid(extent, options.radialStepUm);
+}
+
+/** Index of the first value at or above a limit in an ascending list. */
+function firstAtLeast(values: readonly number[], limit: number): number {
+  let low = 0;
+  let high = values.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (values[middle] < limit) low = middle + 1;
+    else high = middle;
+  }
+  return low;
 }
 
 /**
@@ -70,26 +134,38 @@ export function resolveShollRadii(morphologies: Iterable<Morphology>, options: S
 export function shollCrossings(morphology: Morphology, cellId: string, options: ShollOptions = {}): AnalysisTable {
   validateOptions("sholl_crossings", options);
   const { segments, code, center, centerSource } = radialInput(morphology, options);
-  const radii = options.radiiUm ? [...options.radiiUm] : defaultRadialGrid(radialExtent(segments));
-  const observations = radii.map(radius => {
-    let count = 0;
-    const sides = new Map<number, number>();
-    for (const segment of segments) {
-      count += interiorCrossings(segment, radius, BOUNDARY_TOLERANCE_UM).length;
-      if (Math.abs(norm(segment.start) - radius) <= BOUNDARY_TOLERANCE_UM) {
-        sides.set(segment.parentId, (sides.get(segment.parentId) ?? 0)
-          | incidentSide(segment.start, segment.direction, false));
+  const radii = options.radiiUm ? [...options.radiiUm] : defaultRadialGrid(radialExtent(segments), options.radialStepUm);
+  const counts = radii.map(() => 0);
+  const sides = radii.map(() => new Map<number, number>());
+  for (const segment of segments) {
+    const startRadius = norm(segment.start);
+    const endRadius = norm(segment.end);
+    const farthest = Math.max(startRadius, endRadius) + BOUNDARY_TOLERANCE_UM;
+    // Only visit radii between the edge's nearest and farthest points. The line's
+    // closest approach counts only when it falls within the edge.
+    const closestApproach = -segment.along;
+    const nearest = (closestApproach > 0 && closestApproach < segment.length
+      ? segment.offset : Math.min(startRadius, endRadius)) - BOUNDARY_TOLERANCE_UM;
+    for (let index = firstAtLeast(radii, nearest); index < radii.length && radii[index] <= farthest; index++) {
+      const radius = radii[index];
+      counts[index] += interiorCrossings(segment, radius, BOUNDARY_TOLERANCE_UM).length;
+      const touch = (nodeId: number, side: number) =>
+        sides[index].set(nodeId, (sides[index].get(nodeId) ?? 0) | side);
+      if (Math.abs(startRadius - radius) <= BOUNDARY_TOLERANCE_UM) {
+        touch(segment.parentId, incidentSide(segment.start, segment.direction, false));
       }
-      if (Math.abs(norm(segment.end) - radius) <= BOUNDARY_TOLERANCE_UM) {
-        sides.set(segment.childId, (sides.get(segment.childId) ?? 0)
-          | incidentSide(segment.end, segment.direction, true));
+      if (Math.abs(endRadius - radius) <= BOUNDARY_TOLERANCE_UM) {
+        touch(segment.childId, incidentSide(segment.end, segment.direction, true));
       }
     }
-    for (const side of sides.values()) if (side === 3) count++;
+  }
+  const observations = radii.map((radius, index) => {
+    let count = counts[index];
+    for (const side of sides[index].values()) if (side === 3) count++;
     return { key: [code, radius], values: { compartment_code: code, radius_um: radius, crossing_count: count } };
   });
   return table("sholl_crossings", cellId, {
-    radiiUm: radii, centerUm: [...center], centerSource, compartmentCode: code,
+    radiiUm: radii, radialStepUm: options.radiiUm ? null : options.radialStepUm ?? 10, centerUm: [...center], centerSource, compartmentCode: code,
     boundaryToleranceUm: BOUNDARY_TOLERANCE_UM,
   }, observations);
 }
@@ -102,7 +178,7 @@ export function shollCrossings(morphology: Morphology, cellId: string, options: 
 export function radialCableLength(morphology: Morphology, cellId: string, options: ShellOptions = {}): AnalysisTable {
   validateOptions("radial_cable_length", options);
   const { segments, code, center, centerSource } = radialInput(morphology, options);
-  const bounds = options.shellEdgesUm ? [...options.shellEdgesUm] : [0, ...defaultRadialGrid(radialExtent(segments))];
+  const bounds = options.shellEdgesUm ? [...options.shellEdgesUm] : [0, ...defaultRadialGrid(radialExtent(segments), options.radialStepUm)];
   const lengths = bounds.slice(1).map(() => 0);
   for (const segment of segments) {
     const cuts = bounds.flatMap(radius => interiorCrossings(segment, radius, 0));
@@ -117,7 +193,7 @@ export function radialCableLength(morphology: Morphology, cellId: string, option
     }
   }
   return table("radial_cable_length", cellId, {
-    shellEdgesUm: bounds, centerUm: [...center], centerSource, compartmentCode: code,
+    shellEdgesUm: bounds, radialStepUm: options.shellEdgesUm ? null : options.radialStepUm ?? 10, centerUm: [...center], centerSource, compartmentCode: code,
   }, lengths.map((length, index) => ({
     key: [code, bounds[index], bounds[index + 1]],
     values: { compartment_code: code, inner_radius_um: bounds[index],
@@ -165,18 +241,19 @@ function daughterSection(morphology: Morphology, fork: SwcNode, daughter: SwcNod
 
 /**
  * Measure local and remote opening angles at binary neurite forks, in radians.
- * Reports unsupported multifurcations and undefined vectors as diagnostics.
+ * Forks inside the soma are skipped. Reports unsupported multifurcations and undefined vectors as diagnostics.
  * @throws If options violate the angle parameter schema.
  */
 export function bifurcationAngles(morphology: Morphology, cellId: string,
-  options: AngleOptions = {}): AnalysisTable {
+  options: SomaZoneOptions = {}): AnalysisTable {
   validateOptions("bifurcation_angles", options);
-  const includeRootFork = options.includeRootFork ?? true;
+  const somaZoneUm = options.somaZoneUm ?? DEFAULT_SOMA_ZONE_UM;
+  const soma = resolveSoma(morphology, somaZoneUm);
   const diagnostics: Diagnostic[] = [];
   const observations = [];
   for (const fork of morphology.nodes) {
     const isRoot = fork.id === morphology.root.id;
-    if (fork.type === 1 || (isRoot && !includeRootFork)) continue;
+    if (soma.nodeIds.has(fork.id)) continue;
     const children = morphology.children.get(fork.id) ?? [];
     if (children.length > 2) diagnostics.push({ nodeId: fork.id, code: "multifurcation" });
     if (children.length !== 2 || children.some(child => child.type === 1)) continue;
@@ -194,5 +271,5 @@ export function bifurcationAngles(morphology: Morphology, cellId: string,
       is_root_fork: isRoot, local_angle_rad: local, remote_angle_rad: remote,
     } });
   }
-  return table("bifurcation_angles", cellId, { includeRootFork }, observations, diagnostics);
+  return table("bifurcation_angles", cellId, { somaZoneUm, somaKind: soma.kind }, observations, diagnostics);
 }

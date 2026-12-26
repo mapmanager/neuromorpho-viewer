@@ -1,0 +1,112 @@
+/** Check SWC files and run every analysis on them. No DOM access. */
+import {
+  bifurcationAngles, cellMorphology, checkSwc, parseSwc, radialCableLength, resolveRadialGrid, shollCrossings, terminalPathLengths,
+  type AnalysisTable, type Morphology, type SwcCheck, type TableId,
+} from "../../packages/morphology-analysis/src/index.ts";
+
+/** Catalog fields supplied by the host and attached to each source row. */
+export type AnalysisCellMetadata = {
+  neuron_id: number;
+  neuron_name: string;
+  species: string | null;
+  strain: string | null;
+  "Ch+/Ch-": string | null;
+};
+
+/** One SWC file waiting to be read. */
+export type CellInput = { metadata: AnalysisCellMetadata; text: string };
+
+/** User settings shared by all analyses in a run. */
+export type AnalysisSettings = { somaZoneUm: number; radialStepUm: number };
+
+/** Readable files with their descriptions, and the files that could not be read. */
+export type CheckResult = {
+  cells: { metadata: AnalysisCellMetadata; check: SwcCheck }[];
+  skipped: { metadata: AnalysisCellMetadata; reason: string }[];
+};
+
+/** Every table for every readable cell. Structured-clone safe. */
+export type AnalysisRun = {
+  pmid: string;
+  scope: "selected" | "cohort";
+  label: string;
+  created_at: string;
+  settings: AnalysisSettings;
+  cells: (CheckResult["cells"][number] & { tables: Record<TableId, AnalysisTable> })[];
+  skipped: CheckResult["skipped"];
+};
+
+/** Reports progress. Returning false cancels the work. */
+export type Progress = (message: string) => boolean;
+
+/** Message for a thrown value. */
+export function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** Visit items in order, letting the page respond between short bursts. Returns false if cancelled. */
+async function visit<T>(items: readonly T[], verb: string, progress: Progress, work: (item: T) => void): Promise<boolean> {
+  let lastPause = -Infinity;
+  for (const [index, item] of items.entries()) {
+    if (performance.now() - lastPause >= 12) {
+      if (!progress(`${verb} ${index + 1} of ${items.length}…`)) return false;
+      await new Promise<void>(resolve => setTimeout(resolve, 0));
+      lastPause = performance.now();
+    }
+    work(item);
+  }
+  return progress("");
+}
+
+async function readCells(inputs: readonly CellInput[], progress: Progress) {
+  const cells: (CheckResult["cells"][number] & { tree: Morphology })[] = [];
+  const skipped: CheckResult["skipped"] = [];
+  const finished = await visit(inputs, "Reading SWC", progress, ({ metadata, text }) => {
+    let tree: Morphology;
+    try {
+      tree = parseSwc(text);
+    } catch (error) {
+      skipped.push({ metadata, reason: errorMessage(error) });
+      return;
+    }
+    cells.push({ metadata, tree, check: checkSwc(tree) });
+  });
+  return finished ? { cells, skipped } : null;
+}
+
+/** Describe SWC files without measuring them. Returns null if cancelled. */
+export async function checkCells(inputs: readonly CellInput[], progress: Progress): Promise<CheckResult | null> {
+  const read = await readCells(inputs, progress);
+  return read && { cells: read.cells.map(({ metadata, check }) => ({ metadata, check })), skipped: read.skipped };
+}
+
+/**
+ * Run every analysis on the readable files, using one radial grid for all cells.
+ * Returns null if cancelled.
+ * @throws If no file is readable or an analysis fails, naming the cell.
+ */
+export async function analyzeCells(
+  inputs: readonly CellInput[], settings: AnalysisSettings, progress: Progress,
+): Promise<Pick<AnalysisRun, "cells" | "skipped"> | null> {
+  const read = await readCells(inputs, progress);
+  if (!read) return null;
+  if (!read.cells.length) throw new Error(`No readable SWC files. ${read.skipped[0]?.reason ?? ""}`);
+  const { somaZoneUm, radialStepUm } = settings;
+  const radiiUm = resolveRadialGrid(read.cells.map(cell => cell.tree), { radialStepUm });
+  const cells: AnalysisRun["cells"] = [];
+  const finished = await visit(read.cells, "Analyzing SWC", progress, ({ metadata, check, tree }) => {
+    const id = String(metadata.neuron_id);
+    try {
+      cells.push({ metadata, check, tables: {
+        cell_morphology: cellMorphology(tree, id, { somaZoneUm }),
+        sholl_crossings: shollCrossings(tree, id, { radiiUm }),
+        radial_cable_length: radialCableLength(tree, id, { shellEdgesUm: [0, ...radiiUm] }),
+        terminal_path_lengths: terminalPathLengths(tree, id),
+        bifurcation_angles: bifurcationAngles(tree, id, { somaZoneUm }),
+      } });
+    } catch (error) {
+      throw new Error(`${metadata.neuron_name}: ${errorMessage(error)}`);
+    }
+  });
+  return finished ? { cells, skipped: read.skipped } : null;
+}

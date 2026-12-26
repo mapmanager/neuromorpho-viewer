@@ -209,17 +209,21 @@
         stroke-linejoin: round;
       }
       #sidebar { grid-column: 2; }
-      #analysis-forms fieldset {
-        min-width: 0;
-        margin: 0.6rem 0;
-        padding: 0.5rem;
-        border: 1px solid var(--border);
-      }
-      #analysis-forms label { margin-bottom: 0.5rem; }
-      #analysis-forms input:not([type="checkbox"]),
+      .analysis-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.6rem 0; }
+      #analysis-settings label { display: block; margin: 0.5rem 0; }
+      #analysis-settings input,
       #analysis-source,
       #analysis-results select { width: 100%; }
-      #analysis-forms .hint { font-size: 0.75rem; }
+      #analysis-settings .hint { font-size: 0.75rem; }
+      #analysis-warnings { max-height: 14rem; margin: 0.4rem 0; padding-left: 1rem; overflow: auto; font-size: 0.75rem; }
+      #analysis-warnings button {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--link);
+        text-align: left;
+        overflow-wrap: anywhere;
+      }
       #nicepool-result nice-pool { display: block; height: 34rem; container-type: inline-size; }
       #sidebar-divider { grid-column: 3; }
       #plots-divider { grid-column: 5; }
@@ -392,6 +396,7 @@
         font-size: 0.65em;
       }
       #neuron-table tbody tr {
+        scroll-margin-top: 2rem; /* Keep a revealed row below the sticky header. */
         cursor: pointer;
       }
       #neuron-table tbody tr:hover {
@@ -632,7 +637,7 @@
               <pre id="swc-text">No morphology loaded.</pre>
             </details>
             <details id="local-analysis-details">
-              <summary>Local SWC Analysis</summary>
+              <summary>SWC check</summary>
               <pre id="qa">No morphology loaded.</pre>
             </details>
           </div>
@@ -645,8 +650,19 @@
               <option value="cohort">Full PMID cohort</option>
             </select>
           </label>
+          <div class="analysis-actions">
+            <button id="check-swcs" type="button">Check SWC files</button>
+            <button id="run-analyses" type="button">Run all analyses</button>
+          </div>
           <p id="analysis-status" role="status"></p>
-          <div id="analysis-forms"></div>
+          <div id="analysis-check" hidden>
+            <p id="analysis-check-summary"></p>
+            <ul id="analysis-warnings"></ul>
+          </div>
+          <details>
+            <summary>Settings</summary>
+            <form id="analysis-settings"></form>
+          </details>
         </section>
         <section id="info-panel" hidden>
           <h2>Info</h2>
@@ -697,7 +713,13 @@
         <h2>Pooled plots</h2>
         <p id="analysis-empty">Run an analysis to see its results.</p>
         <div id="analysis-results" hidden>
-          <label>Result <select id="analysis-result"></select></label>
+          <label>Run <select id="analysis-run"></select></label>
+          <div class="analysis-actions">
+            <button id="save-run" type="button" title="Save this run in this browser">Save</button>
+            <button id="delete-run" type="button" title="Delete this saved run">Delete</button>
+          </div>
+          <p id="saved-run-status" role="status"></p>
+          <label>Table <select id="analysis-table"></select></label>
           <p id="analysis-result-summary"></p>
           <div id="nicepool-result" hidden></div>
         </div>

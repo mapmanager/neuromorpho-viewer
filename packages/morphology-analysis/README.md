@@ -1,7 +1,7 @@
 # Morphology analysis
 
-Headless TypeScript analysis for a rooted SWC tracing. The public API has no
-runtime dependencies. Build from this checkout after installing the viewer's
+Headless TypeScript analysis for a rooted SWC tracing. Its one runtime
+dependency is Three.js, used to find convex hull faces. Build from this checkout after installing the viewer's
 development dependencies.
 
 ```sh
@@ -16,6 +16,14 @@ directory. The verifier resolves the built package through its public export.
 See the [roadmap](../../docs/roadmap-morphology-analysis.md) for download
 details, comparison conventions and planned metric coverage.
 
+`compare_with_scipy.py` recalculates the per-cell table with NumPy and SciPy and
+reports the largest difference in each column. It is optional and outside the
+build:
+
+```sh
+uv run packages/morphology-analysis/compare_with_scipy.py /path/to/swcs
+```
+
 ## Public API
 
 Import from `@mapmanager/morphology-analysis` when the package is installed,
@@ -25,33 +33,67 @@ local-file identity.
 
 ```ts
 import {
-  parseSwc, shollCrossings, radialCableLength, terminalPathLengths,
-  bifurcationAngles, parameterSchemas,
+  parseSwc, checkSwc, cellMorphology, shollCrossings, radialCableLength,
+  terminalPathLengths, bifurcationAngles, resolveRadialGrid, parameterSchemas,
 } from "@mapmanager/morphology-analysis";
 
 const tree = parseSwc(swcText);
+const { somaKind, warnings } = checkSwc(tree);
+const cell = cellMorphology(tree, cellId, { somaZoneUm: 5 });
 const sholl = shollCrossings(tree, cellId, { radiiUm: [10, 20, 30] });
 const cable = radialCableLength(tree, cellId, { shellEdgesUm: [0, 10, 20, 30] });
 const tips = terminalPathLengths(tree, cellId);
-const forks = bifurcationAngles(tree, cellId, { includeRootFork: true });
+const forks = bifurcationAngles(tree, cellId, { somaZoneUm: 5 });
 const editableShollInputs = parameterSchemas.sholl_crossings;
 ```
 
 Each table carries its column descriptions and presentation hints, row grain,
 stable row IDs, effective parameters, parameter schema version, and algorithm
 version. Parameter metadata describes control types, bounds, optional values
-and defaults. Validation rejects unknown keys and invalid settings. Radial
-centers default to the root coordinate, including for multi-point somas. Pass
-`centerUm` explicitly when a different anatomical center is intended.
+and defaults. Validation rejects unknown keys and invalid settings.
+Pass `centerUm` when a different anatomical center is intended.
+Without explicit radii, radial grids use `radialStepUm` (10 µm). To compare
+cells, get shared radii from `resolveRadialGrid(trees, options)`.
 `compartmentCode` selects one raw SWC type. Omit it for all neurites.
 Use separate calls to get separate compartment profiles.
 
-Radial analyses include edges whose child is a neurite sample, including the
-first edge from a soma onto a neurite. Terminal paths with type-1 somas begin
-at the first non-soma point. Sholl uses a 1e-9 µm boundary tolerance and
+`cellMorphology` returns one row per cell with branching counts, cable length,
+convex hull measurements and extents. A primary process leaves the soma. Each
+fork adds one order, so second-order processes come after two forks. A fork into
+three or more counts as one branch point. The hull covers every neurite sample
+plus the soma center. 3D hull values are null for a flat tracing.
+
+Sholl uses a 1e-9 µm boundary tolerance and
 identifies shared crossings by SWC node ID. Coincident samples preserve their
 original identities. Zero-length edges contribute no cable or interior
 crossings. An undefined angle is a null cell with a node diagnostic.
+
+## How the soma is handled
+
+SWC files write the soma in different ways. The same rules apply to every
+measurement, and each table records what was used.
+
+| File | Soma center | Where processes start |
+|---|---|---|
+| Has type-1 samples | Mean of the type-1 samples | First neurite sample attached to a type-1 sample |
+| No type-1 samples | Tracing root | First sample beyond the soma zone (`somaZoneUm`, 5 µm) |
+
+- Type-1 samples always win. The soma zone is ignored when there are any.
+- NeuroMorpho.Org often writes a soma as three samples: a center, and two more
+  one radius away on opposite sides. This gives the same results as one sample.
+- The line from a type-1 sample to a neurite is not traced cable. Cable length,
+  Sholl and terminal paths leave it out, so totals can be slightly below
+  NeuroMorpho.Org's. Without type-1 samples, edges from the root are kept.
+- Forks inside the soma zone are left out of branch points and bifurcation
+  angles. `soma_zone_fork_count` reports how many.
+- A `somaZoneUm` of 0 turns the zone off. The root is then an ordinary sample,
+  so the tracing counts as one process and a root fork is a branch point.
+
+`checkSwc` reports how a file writes its soma and warns about distant processes,
+separate soma groups, a root outside the soma, missing neurites, flat tracings,
+zero-length segments and zero radii. Warnings never change the data.
+
+## Saving results
 
 Persist the full JSON result envelope to keep effective settings with the
 rows. CSV alone holds the observation table and needs companion metadata for

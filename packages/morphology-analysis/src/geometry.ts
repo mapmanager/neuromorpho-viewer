@@ -6,7 +6,8 @@ import type { Point } from "./swc.ts";
 export const subtract = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 /** Three-dimensional dot product. */
 export const dot = (a: Point, b: Point): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a: Point, b: Point): Point =>
+/** Three-dimensional cross product. */
+export const cross = (a: Point, b: Point): Point =>
   [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 /** Euclidean length. */
 export const norm = (p: Point): number => Math.hypot(...p);

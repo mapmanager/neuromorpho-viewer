@@ -1,13 +1,16 @@
 /** Serializable result and editable analysis parameter contracts. */
 
+import { DEFAULT_SOMA_ZONE_UM } from "./soma.ts";
 import type { Point } from "./swc.ts";
 
 /** Input shared by the two radial analyses. */
 export interface RadialOptions {
-  /** Explicit center in µm. Defaults to the tracing root coordinate. */
+  /** Explicit center in µm. Defaults to the mean type-1 sample, or the tracing root without one. */
   centerUm?: Point | null;
   /** Filter cable by the child's raw SWC code. Defaults to all neurites. */
   compartmentCode?: number | null;
+  /** Spacing of the automatic radial grid in µm. Defaults to 10. Ignored with explicit radii. */
+  radialStepUm?: number;
 }
 
 /** Settings for exact 3D Sholl crossings. */
@@ -28,21 +31,21 @@ export interface TerminalOptions {
   compartmentCode?: number | null;
 }
 
-/** Settings for local and remote bifurcation angles. */
-export interface AngleOptions {
-  /** Include the root if it is a neurite fork. Defaults to true. */
-  includeRootFork?: boolean;
+/** Settings for per-cell branching and size, and for bifurcation angles. */
+export interface SomaZoneOptions {
+  /** Soma zone radius in µm for tracings without type-1 samples. Forks inside belong to the soma. Defaults to 5. */
+  somaZoneUm?: number;
 }
 
 /** Editable parameter metadata for a thin host. A null default can mean automatic resolution. */
 export interface ParameterSchema {
   readonly key: string;
-  readonly type: "number[]" | "integer" | "boolean";
+  readonly type: "number[]" | "number" | "integer";
   readonly label: string;
   readonly description: string;
   readonly units: string | null;
   readonly required: boolean;
-  readonly default?: number | boolean | null;
+  readonly default?: number | null;
   readonly minItems?: number;
   readonly maxItems?: number;
   readonly minimum?: number;
@@ -52,7 +55,7 @@ export interface ParameterSchema {
 
 const center = {
   key: "centerUm", type: "number[]", label: "Center",
-  description: "Explicit XYZ center. Leave unset to use the tracing root.",
+  description: "Explicit XYZ center. Leave unset to use the soma, or the tracing root without one.",
   units: "µm", required: false, default: null, minItems: 3, maxItems: 3,
 } as const;
 const compartment = {
@@ -61,30 +64,39 @@ const compartment = {
   units: null, required: false, default: null, minimum: 0,
 } as const;
 
+const radialStep = {
+  key: "radialStepUm", type: "number", label: "Radial step",
+  description: "Spacing of Sholl radii and cable shells (wider for very large extents).",
+  units: "µm", required: false, default: 10, exclusiveMinimum: 0,
+} as const;
+const somaZone = {
+  key: "somaZoneUm", type: "number", label: "Soma zone",
+  description: "Used only for files without soma points. Forks this close to the root belong to the soma.",
+  units: "µm", required: false, default: DEFAULT_SOMA_ZONE_UM, minimum: 0,
+} as const;
+
 /** Parameter schema version stored with effective settings. */
-export const PARAMETER_SCHEMA_VERSION = 2;
+export const PARAMETER_SCHEMA_VERSION = 3;
 
 /** Ordered editable inputs keyed by analysis table ID. */
 export const parameterSchemas = {
+  cell_morphology: [somaZone],
   sholl_crossings: [
     { key: "radiiUm", type: "number[]", label: "Sholl radii",
-      description: "Leave blank for 10 µm steps through the cable extent (wider for very large extents).",
+      description: "Explicit radii. Leave unset to step through the cable extent.",
       units: "µm", required: false, default: null, minItems: 1, exclusiveMinimum: 0, strictlyIncreasing: true },
-    center, compartment,
+    radialStep, center, compartment,
   ],
   radial_cable_length: [
     { key: "shellEdgesUm", type: "number[]", label: "Shell boundaries",
-      description: "Leave blank for 10 µm shells from zero through the cable extent (wider for very large extents).",
+      description: "Explicit boundaries. Leave unset to step from zero through the cable extent.",
       units: "µm", required: false, default: null, minItems: 2, minimum: 0, strictlyIncreasing: true },
-    center, compartment,
+    radialStep, center, compartment,
   ],
   terminal_path_lengths: [
     { ...compartment, description: "Filter anatomical tips by raw SWC code. The full upstream path is measured." },
   ],
-  bifurcation_angles: [
-    { key: "includeRootFork", type: "boolean", label: "Include root fork",
-      description: "Include the tracing root if it is a neurite fork.", units: null, required: false, default: true },
-  ],
+  bifurcation_angles: [somaZone],
 } as const satisfies Record<string, readonly ParameterSchema[]>;
 
 /** Stable identifier of an analysis and its table. */
@@ -142,7 +154,32 @@ const typeCode = column("compartment_code", "SWC compartment", "Raw type code. N
   "Anatomy", "number", { nullable: true, categorical: true });
 const angle = { nullable: true };
 
+const size = (name: string, label: string, units: string, description: string, nullable = false) =>
+  column(name, `${label} (${units})`, description, units, "Size", "number", { nullable });
+const count = (name: string, label: string, description: string, nullable = false) =>
+  column(name, label, description, null, "Branching", "number", { nullable });
+
 const tableDefinitions = {
+  cell_morphology: { grain: "cell", columns: [
+    count("primary_process_count", "Primary processes", "Processes leaving the soma."),
+    count("branch_point_count", "Branch points", "Forks outside the soma. A fork into three or more counts once."),
+    count("first_order_process_count", "First-order processes", "Processes after one fork."),
+    count("second_order_process_count", "Second-order processes", "Processes after two forks."),
+    count("branch_points_per_primary", "Branch points per primary", "Branch points divided by primary processes.", true),
+    count("tip_count", "Tips", "Neurite endings outside the soma."),
+    count("soma_zone_fork_count", "Soma zone forks", "Forks left out because they lie inside the soma zone."),
+    size("cable_length_um", "Cable length", "µm", "Total neurite length without soma connecting lines."),
+    size("hull_volume_um3", "Hull volume", "µm³", "Volume of the convex hull. Null for a flat tracing.", true),
+    size("hull_area_um2", "Hull surface area", "µm²", "Surface area of the convex hull.", true),
+    column("hull_sphericity", "Hull sphericity", "Surface area of a sphere of equal volume divided by hull area. One is a sphere.",
+      null, "Size", "number", { nullable: true }),
+    size("projected_area_um2", "Projected XY area", "µm²", "Area of the convex outline seen along Z."),
+    size("max_diameter_um", "Maximum diameter", "µm", "Largest distance between any two points."),
+    size("extent_x_um", "X extent", "µm", "Size along X."),
+    size("extent_y_um", "Y extent", "µm", "Size along Y."),
+    size("extent_z_um", "Z extent", "µm", "Size along Z."),
+    size("centroid_distance_um", "Soma to hull centroid", "µm", "Distance from the soma to the hull's center of mass.", true),
+    size("cable_density_mm_per_mm3", "Cable density", "mm/mm³", "Cable length divided by hull volume.", true)] },
   sholl_crossings: { grain: "cell × compartment × radius", columns: [typeCode,
     column("radius_um", "Radius (µm)", "Distance from the configured center.", "µm", "Radial geometry"),
     column("crossing_count", "Sholl crossings", "Number of centerline crossings.", null, "Radial geometry")] },
@@ -172,7 +209,7 @@ export function table(id: TableId, cellId: string, parameters: AnalysisTable["pa
   const definition = tableDefinitions[id];
   return {
     table_id: id, schema_version: 1, parameter_schema_version: PARAMETER_SCHEMA_VERSION,
-    algorithm_version: "0.1.0", cell_id: cellId, row_grain: definition.grain, row_id_column: "row_id",
+    algorithm_version: "0.2.0", cell_id: cellId, row_grain: definition.grain, row_id_column: "row_id",
     columns: [...identifiers, ...definition.columns],
     rows: observations.map(({ key, values }) => ({
       row_id: JSON.stringify([cellId, id, ...key]), cell_id: cellId, ...values,
@@ -202,8 +239,7 @@ export function validateOptions(id: TableId, options: object): void {
         && value.length >= (field.minItems ?? 0) && value.length <= (field.maxItems ?? Infinity)
         && Array.from(value).every((item, index) => numberOk(item)
           && (!field.strictlyIncreasing || index === 0 || item > value[index - 1]));
-    } else if (field.type === "integer") valid = numberOk(value) && Number.isSafeInteger(value);
-    else valid = typeof value === "boolean";
+    } else valid = numberOk(value) && (field.type === "number" || Number.isSafeInteger(value));
     if (!valid) throw new Error(`Invalid parameter ${field.key}: ${field.description}`);
   }
 }

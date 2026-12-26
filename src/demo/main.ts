@@ -14,9 +14,9 @@ import {
 } from "../neuromorpho/api.ts";
 import type { NeuroMorphoNeuron } from "../neuromorpho/types.ts";
 import { COMPARTMENT_LABELS, SwcGrid, SwcViewer } from "../swc-viewer/index.ts";
-import type { SwcQaReport } from "../swc-viewer/index.ts";
 import { mountAnalysis } from "./analysis.ts";
-import type { AnalysisCellMetadata } from "./analysis-results.ts";
+import { errorMessage, type CellInput } from "./analysis-run.ts";
+import { checkSwc, parseSwc } from "../../packages/morphology-analysis/src/index.ts";
 
 function requireEl<T extends Element>(selector: string): T {
   const el = document.querySelector<T>(selector);
@@ -135,7 +135,7 @@ const VIEWER_BG_DARK = 0x0f172a;
 const VIEWER_BG_LIGHT = 0xf1f5f9;
 
 const viewer = new SwcViewer(viewerEl, { renderMode: "lines", lineWidthPx: 2 });
-let singleSwc: { id: number; text: string; analysis: string } | undefined;
+let singleSwc: { id: number; text: string; check: string } | undefined;
 let neurons: NeuroMorphoNeuron[] = [];
 let selectedId: number | null = null;
 let selectAbort: AbortController | null = null;
@@ -178,23 +178,22 @@ function applyTheme(dark: boolean): void {
 
 applyTheme(true);
 
-function formatQa(qa: SwcQaReport, name: string): string {
-  const types = qa.typesPresent
-    .map((type) => `${type}:${COMPARTMENT_LABELS[type] ?? `type ${type}`}`)
-    .join(", ");
-  return [
-    `file: ${name}`,
-    `nodes: ${qa.nodeCount}`,
-    `edges: ${qa.edgeCount}`,
-    `roots: ${qa.rootCount}`,
-    `somaProxy: ${qa.somaProxy} (spheres=${qa.somaNodeCount})`,
-    `length_um: ${qa.totalLengthUm.toFixed(1)}`,
-    `types: ${types || "(none)"}`,
-    `missingParents: ${qa.missingParentCount}`,
-    `selfParents: ${qa.selfParentCount}`,
-    `clampedRadii: ${qa.clampedRadiusCount}`,
-    `malformedLines: ${qa.malformedLineCount}`,
-  ].join("\n");
+/** Describe one SWC file as the analysis engine reads it. */
+function formatSwcCheck(text: string, name: string): string {
+  try {
+    const check = checkSwc(parseSwc(text));
+    return [
+      `file: ${name}`,
+      `samples: ${check.nodeCount}`,
+      `types: ${check.types.map(type => `${type}:${COMPARTMENT_LABELS[type] ?? `type ${type}`}`).join(", ")}`,
+      `soma: ${check.somaKind.replace("_", "-")} (${check.somaPointCount} points${
+        check.somaRadiusUm === null ? "" : `, radius ${check.somaRadiusUm} µm`})`,
+      `cable_um: ${check.cableLengthUm.toFixed(1)}`,
+      ...(check.warnings.length ? check.warnings.map(({ message }) => `warning: ${message}`) : ["warnings: none"]),
+    ].join("\n");
+  } catch (error) {
+    return `file: ${name}\nunreadable: ${errorMessage(error)}\nThis file is skipped by the analyses.`;
+  }
 }
 
 function setStatus(message: string, isError = false): void {
@@ -243,7 +242,8 @@ function clearSwcText(message = "No morphology loaded."): void {
 function applySwcText(text: string, name: string): void {
   // Preserve viewer display state (tubes/lines, line width, scale bar, chrome).
   // loadSwcText rebuilds geometry and fits the camera to the new structure.
-  qaEl.textContent = formatQa(viewer.loadSwcText(text), name);
+  viewer.loadSwcText(text);
+  qaEl.textContent = formatSwcCheck(text, name);
   swcTextEl.textContent = text;
   localAnalysisDetails.open = true;
 }
@@ -410,7 +410,6 @@ async function onFetchPmid(restore?: { neuron: number; gallery: boolean }): Prom
     if (restore?.gallery && neurons.length) showGallery(true);
     if (restore && neurons.some(neuron => neuron.neuron_id === restore.neuron)) {
       selectNeuron(restore.neuron);
-      markSelectedRow(restore.neuron, true);
     } else if (restore?.neuron) {
       setStatus(`Neuron ${restore.neuron} is unavailable in PMID ${pmid}.`, true);
     }
@@ -441,7 +440,7 @@ async function showSelectedSwc(): Promise<void> {
   }
   if (singleSwc?.id === neuron.neuron_id) {
     swcTextEl.textContent = singleSwc.text;
-    qaEl.textContent = singleSwc.analysis;
+    qaEl.textContent = singleSwc.check;
     viewerEl.style.visibility = "";
     setStatus("SWC loaded");
     return;
@@ -455,7 +454,7 @@ async function showSelectedSwc(): Promise<void> {
     const text = gallerySwcs.get(neuron.neuron_id)?.text ?? await fetchCngSwcText(neuron, { signal });
     if (signal.aborted) return;
     applySwcText(text, `${neuron.neuron_name}.CNG.swc`);
-    singleSwc = { id: neuron.neuron_id, text, analysis: qaEl.textContent ?? "" };
+    singleSwc = { id: neuron.neuron_id, text, check: qaEl.textContent ?? "" };
     analysis.refresh();
     viewerEl.style.visibility = "";
     setStatus("SWC loaded");
@@ -488,7 +487,7 @@ tableBody.addEventListener("click", (event) => {
   if (!(row instanceof HTMLTableRowElement)) return;
   const id = Number(row.dataset.neuronId);
   if (!Number.isFinite(id) || id <= 0) return;
-  selectNeuron(id);
+  selectNeuron(id, "catalog");
 });
 
 fetchBtn.addEventListener("click", () => {
@@ -520,7 +519,7 @@ type GalleryState = "queued" | "loading" | "loaded" | "failed";
 let galleryLineWidthPx = galleryLineWidth.valueAsNumber;
 let galleryRun: AbortController | undefined;
 const galleryStates = new Map<number, GalleryState>();
-const gallerySwcs = new Map<number, { text: string; analysis: string }>();
+const gallerySwcs = new Map<number, { text: string; check: string }>();
 let metadataAbort: AbortController | undefined;
 const galleryLabelColumns = NEURON_TABLE_COLUMNS.filter(
   column => column.key === "species" || column.key === "cholinergic",
@@ -544,16 +543,21 @@ function updateGallerySwcMetadata(): void {
     : state === "queued" && galleryPaused ? "SWC download paused."
     : galleryRun ? "SWC queued for download." : "SWC not downloaded.";
   const text = swc?.text ?? message;
-  const analysis = swc?.analysis ?? message;
+  const check = swc?.check ?? message;
   if (swcTextEl.textContent !== text) swcTextEl.textContent = text;
-  if (qaEl.textContent !== analysis) qaEl.textContent = analysis;
+  if (qaEl.textContent !== check) qaEl.textContent = check;
   resetGalleryView.disabled = !swc;
 }
 
-function selectNeuron(id: number | null, revealRow = false): void {
+/**
+ * Select one neuron in the catalog, viewer, gallery and plot.
+ * @param origin - Where the choice was made. That view already shows the neuron, so it does not scroll.
+ */
+function selectNeuron(id: number | null, origin: "catalog" | "gallery" | "other" = "other"): void {
   const changed = selectedId !== id;
-  markSelectedRow(id, revealRow);
-  gallery?.select(id === null ? null : String(id), !galleryScroll.hidden && !revealRow);
+  markSelectedRow(id, origin !== "catalog");
+  gallery?.select(id === null ? null : String(id), !galleryScroll.hidden && origin !== "gallery");
+  analysis.highlight();
   if (galleryScroll.hidden) void showSelectedSwc();
   else {
     updateGallerySwcMetadata();
@@ -617,7 +621,7 @@ function clearGallery(): void {
 function ensureGallery(): SwcGrid {
   if (!gallery) {
     gallery = new SwcGrid(galleryHost, undefined, galleryScroll, id => {
-      if (id === null || Number(id) !== selectedId) selectNeuron(id === null ? null : Number(id), true);
+      if (id === null || Number(id) !== selectedId) selectNeuron(id === null ? null : Number(id), "gallery");
     });
     gallery.setBackground(themeToggle.checked ? VIEWER_BG_DARK : VIEWER_BG_LIGHT);
     gallery.setLineWidth(galleryLineWidthPx);
@@ -642,10 +646,10 @@ function syncGalleryControls(): void {
 }
 
 function storeGallerySwc(grid: SwcGrid, neuron: NeuroMorphoNeuron, swc: string): void {
-  const qa = grid.load(String(neuron.neuron_id), swc);
+  grid.load(String(neuron.neuron_id), swc);
   gallerySwcs.set(neuron.neuron_id, {
     text: swc,
-    analysis: formatQa(qa, `${neuron.neuron_name}.CNG.swc`),
+    check: formatSwcCheck(swc, `${neuron.neuron_name}.CNG.swc`),
   });
   galleryStates.set(neuron.neuron_id, "loaded");
   analysis.refresh();
@@ -787,7 +791,7 @@ galleryLineWidth.addEventListener("change", () => {
   gallery?.setLineWidth(galleryLineWidthPx);
 });
 
-function analysisCell(neuron: NeuroMorphoNeuron, text: string): { metadata: AnalysisCellMetadata; text: string } {
+function analysisCell(neuron: NeuroMorphoNeuron, text: string): CellInput {
   const status = cholinergicLabel(neuron);
   return {
     metadata: {
@@ -801,7 +805,7 @@ function analysisCell(neuron: NeuroMorphoNeuron, text: string): { metadata: Anal
   };
 }
 
-const analysis = mountAnalysis(scope => {
+const analysis = mountAnalysis({ sourceFor: scope => {
   if (!loadedPmid || !neurons.length) return { reason: "Fetch a PMID to analyze SWCs." };
   if (scope === "selected") {
     const neuron = neurons.find(item => item.neuron_id === selectedId);
@@ -821,10 +825,10 @@ const analysis = mountAnalysis(scope => {
     pmid: loadedPmid,
     cells: neurons.map(neuron => analysisCell(neuron, gallerySwcs.get(neuron.neuron_id)!.text)),
   };
-}, () => loadedPmid, () => {
+}, currentPmid: () => loadedPmid, revealResults: () => {
   openPlots(true);
   syncShareUrl();
-});
+}, selectedNeuron: () => selectedId, selectNeuron });
 analysis.refresh();
 
 const sharedState = new URLSearchParams(window.location.search);
