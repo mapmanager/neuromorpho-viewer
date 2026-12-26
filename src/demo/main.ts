@@ -25,40 +25,81 @@ const viewerEl = requireEl<HTMLElement>("#viewer");
 const appBody = requireEl<HTMLElement>("#app-body");
 const sidebar = requireEl<HTMLElement>("#sidebar");
 const sidebarDivider = requireEl<HTMLElement>("#sidebar-divider");
+const plots = requireEl<HTMLElement>("#pooled-plots");
+const plotsDivider = requireEl<HTMLElement>("#plots-divider");
+const plotsToggle = requireEl<HTMLButtonElement>("#toggle-plots");
 
-function resizeSidebar(width: number): void {
-  const clampedWidth = Math.max(0, Math.min(width, appBody.clientWidth * 0.75));
-  appBody.style.setProperty("--sidebar-width", `${clampedWidth}px`);
-  sidebar.hidden = clampedWidth === 0;
+function bindPaneDivider(
+  divider: HTMLElement, panel: HTMLElement, widthProperty: string, direction: 1 | -1, maxFraction: number,
+): void {
+  const width = () => panel.getBoundingClientRect().width;
+  const max = () => {
+    const available = appBody.clientWidth;
+    const limit = sidebar.hidden || plots.hidden ? available : Math.max(0, (available - 220) / 2);
+    return Math.min(available * maxFraction, limit);
+  };
+  const min = () => Math.min(96, max());
+  const resize = (px: number) => {
+    appBody.style.setProperty(widthProperty, `${Math.max(min(), Math.min(px, max()))}px`);
+  };
+  let dragX = 0;
+  let dragWidth = 0;
+  divider.addEventListener("pointerdown", event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    dragX = event.clientX;
+    dragWidth = width();
+    divider.setPointerCapture(event.pointerId);
+  });
+  divider.addEventListener("pointermove", event => {
+    if (divider.hasPointerCapture(event.pointerId)) {
+      resize(dragWidth + direction * (event.clientX - dragX));
+    }
+  });
+  divider.addEventListener("keydown", event => {
+    switch (event.key) {
+      case "ArrowLeft": resize(width() - direction * 24); break;
+      case "ArrowRight": resize(width() + direction * 24); break;
+      case "Home": resize(min()); break;
+      case "End": resize(max()); break;
+      default: return;
+    }
+    event.preventDefault();
+  });
+  const observer = new ResizeObserver(() => {
+    divider.setAttribute("aria-valuemin", String(Math.round(min())));
+    divider.setAttribute("aria-valuemax", String(Math.round(max())));
+    divider.setAttribute("aria-valuenow", String(Math.round(width())));
+    divider.setAttribute("aria-valuetext", `${Math.round(width())} pixels`);
+  });
+  observer.observe(appBody);
+  observer.observe(panel);
 }
 
-let dividerGrabOffset = 0;
-sidebarDivider.addEventListener("pointerdown", event => {
-  if (!event.isPrimary || event.button !== 0) return;
-  dividerGrabOffset = event.clientX - sidebarDivider.getBoundingClientRect().left;
-  sidebarDivider.setPointerCapture(event.pointerId);
+bindPaneDivider(sidebarDivider, sidebar, "--sidebar-width", 1, 0.32);
+bindPaneDivider(plotsDivider, plots, "--plots-width", -1, 0.42);
+
+const leftPanelButtons = Array.from(document.querySelectorAll<HTMLButtonElement>(
+  "#tool-rail button:not(#toggle-plots)",
+)).map(button => ({
+  button, panel: requireEl<HTMLElement>(`#${button.getAttribute("aria-controls")}`),
+}));
+for (const { button, panel } of leftPanelButtons) {
+  button.addEventListener("click", () => {
+    const open = panel.hidden;
+    for (const item of leftPanelButtons) {
+      const active = open && item.panel === panel;
+      item.panel.hidden = !active;
+      item.button.setAttribute("aria-expanded", String(active));
+    }
+    sidebar.hidden = sidebarDivider.hidden = !open;
+    sidebar.scrollTop = 0;
+  });
+}
+plotsToggle.addEventListener("click", () => {
+  const open = plots.hidden;
+  plots.hidden = plotsDivider.hidden = !open;
+  plotsToggle.setAttribute("aria-expanded", String(open));
 });
-sidebarDivider.addEventListener("pointermove", event => {
-  if (!sidebarDivider.hasPointerCapture(event.pointerId)) return;
-  resizeSidebar(event.clientX - appBody.getBoundingClientRect().left - dividerGrabOffset);
-});
-sidebarDivider.addEventListener("keydown", event => {
-  const width = sidebar.getBoundingClientRect().width;
-  switch (event.key) {
-    case "ArrowLeft": resizeSidebar(width - 24); break;
-    case "ArrowRight": resizeSidebar(width + 24); break;
-    case "Home": resizeSidebar(0); break;
-    case "End": resizeSidebar(appBody.clientWidth); break;
-    default: return;
-  }
-  event.preventDefault();
-});
-const sidebarSizeObserver = new ResizeObserver(() => {
-  const percent = appBody.clientWidth ? sidebar.getBoundingClientRect().width / appBody.clientWidth * 100 : 0;
-  sidebarDivider.setAttribute("aria-valuenow", String(Math.round(percent)));
-});
-sidebarSizeObserver.observe(appBody);
-sidebarSizeObserver.observe(sidebar);
 // Local Open SWC file input — restore with #file in index.html when re-enabled.
 // const fileInput = requireEl<HTMLInputElement>("#file");
 const qaEl = requireEl<HTMLElement>("#qa");
@@ -69,6 +110,8 @@ const swcTextEl = requireEl<HTMLElement>("#swc-text");
 const metaRawEl = requireEl<HTMLElement>("#meta-raw");
 const statusEl = requireEl<HTMLElement>("#status");
 const selectedNeuronEl = requireEl<HTMLElement>("#selected-neuron");
+const fileSelectionEl = requireEl<HTMLElement>("#file-selection");
+const collectionSummary = requireEl<HTMLElement>("#collection-summary");
 const pubmedLink = requireEl<HTMLAnchorElement>("#pubmed-link");
 const pmidInput = requireEl<HTMLInputElement>("#pmid");
 const fetchBtn = requireEl<HTMLButtonElement>("#fetch-pmid");
@@ -289,6 +332,7 @@ function markSelectedRow(neuronId: number | null, reveal = false): void {
   const name = neurons.find(neuron => neuron.neuron_id === neuronId)?.neuron_name ?? "";
   selectedNeuronEl.textContent = name;
   selectedNeuronEl.title = name;
+  fileSelectionEl.textContent = name || "No SWC selected.";
   for (const row of tableBody.querySelectorAll("tr[data-neuron-id]")) {
     if (!(row instanceof HTMLTableRowElement)) continue;
     const selected = Number(row.dataset.neuronId) === neuronId;
@@ -311,6 +355,7 @@ async function onFetchPmid(): Promise<void> {
   sortDir = "asc";
   setStatus(`Fetching PMID ${pmid}…`);
   setPubmedLink(null);
+  collectionSummary.textContent = `Fetching PMID ${pmid}…`;
   showNeuronRawJson(null);
   clearMorphometry("Select a catalog neuron to load NeuroMorpho Measurements.");
   clearSwcText();
@@ -322,12 +367,14 @@ async function onFetchPmid(): Promise<void> {
     renderTableHeader();
     fillNeuronTable();
     const total = result.page?.totalElements ?? neurons.length;
+    collectionSummary.textContent = `PMID ${pmid} · ${neurons.length} neurons`;
     setStatus(total === neurons.length
       ? `${total} neurons found`
       : `${neurons.length} of ${total} neurons listed`);
     setPubmedLink(pmid);
   } catch (error) {
     neurons = [];
+    collectionSummary.textContent = "No collection loaded.";
     renderTableHeader();
     fillNeuronTable();
     setStatus(error instanceof Error ? error.message : String(error), true);
@@ -419,7 +466,7 @@ const stopGallery = requireEl<HTMLButtonElement>("#stop-gallery");
 const retryGallery = requireEl<HTMLButtonElement>("#retry-gallery");
 const toggleGallery = requireEl<HTMLButtonElement>("#toggle-gallery");
 const resetGalleryView = requireEl<HTMLButtonElement>("#reset-gallery-view");
-const viewerToolbar = requireEl<HTMLElement>("#viewer-toolbar");
+const galleryDisplayControls = requireEl<HTMLElement>("#gallery-display-controls");
 const galleryLineWidth = requireEl<HTMLInputElement>("#gallery-line-width");
 const galleryScroll = requireEl<HTMLElement>("#gallery-scroll");
 const galleryHost = requireEl<HTMLDivElement>("#swc-gallery");
@@ -487,7 +534,7 @@ function showGallery(visible: boolean): void {
   if (visible === !galleryScroll.hidden) return;
   galleryScroll.hidden = !visible;
   viewerEl.hidden = visible;
-  viewerToolbar.hidden = !visible;
+  galleryDisplayControls.hidden = !visible;
   toggleGallery.textContent = visible ? "Show single view" : "Show gallery";
   if (visible) {
     selectAbort?.abort();
