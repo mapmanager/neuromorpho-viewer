@@ -8,9 +8,12 @@ every measurement and how it is made.
 
 **[Open the viewer](https://mapmanager.github.io/neuromorpho-viewer/)** and either:
 
+- **Explore an example.** [Open 136 neurons](https://mapmanager.github.io/neuromorpho-viewer/?example=1) from one paper, already
+  measured and plotted.
 - **Load a paper.** Enter its journal PMID, for example `39576005`, and press
   **Fetch**. Every matching cell on [NeuroMorpho.Org](https://neuromorpho.org/)
-  is listed. Click a row to see that cell in 3D, or **Load gallery** to see them all.
+  is listed. Click a row to see that cell in 3D, or load them all as a
+  gallery.
 - **Open your own files.** Press **Open SWC** for one file, or **Open folder** for a
   folder and its subfolders. The files stay on your computer.
 

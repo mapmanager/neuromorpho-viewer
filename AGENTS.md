@@ -25,6 +25,7 @@ Act as a **senior developer**:
 | `src/demo/analysis-run.ts` | Checks files and runs all analyses. No DOM access |
 | `src/demo/analysis.ts` | Analysis panel, settings, Run and Table lists |
 | `src/demo/analysis-results.ts` | NicePool adapter, starting plots, selection link |
+| `src/demo/example.ts`, `example-build.ts` | Ready-made example. The Vite build analyzes the cells stored in `examples/` |
 | `src/demo/local-swcs.ts` | Lists local SWC files as catalog entries |
 | `src/demo/saved-runs.ts` | Saved runs in IndexedDB. Loading never converts older runs |
 | `packages/morphology-analysis/` | Headless analysis. See its README and `docs/roadmap-morphology-analysis.md` |

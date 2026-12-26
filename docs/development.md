@@ -62,6 +62,7 @@ them checks that [Analysis tables](analysis-tables.md) lists every column.
 | `src/swc-viewer/` | Reusable 3D viewer and gallery. |
 | `src/neuromorpho/` | Requests to NeuroMorpho.Org. |
 | `packages/morphology-analysis/` | The analysis, which also runs without a browser. |
+| `examples/` | Stored cells for the example. The build analyzes them. See its [README](https://github.com/mapmanager/neuromorpho-viewer/tree/main/examples) for credit and how to update them. |
 | `docs/`, `mkdocs.yml` | This site. |
 
 The analysis has its own

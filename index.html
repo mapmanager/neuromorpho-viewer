@@ -147,8 +147,7 @@
         outline: 2px solid var(--link);
         outline-offset: 2px;
       }
-      #docs-link { color: var(--link); font-size: 0.8rem; }
-      #github-link {
+      #docs-link {
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -160,10 +159,10 @@
         background: var(--btn-bg);
         text-decoration: none;
       }
-      #github-link:hover {
+      #docs-link:hover {
         color: var(--link);
       }
-      #github-link svg {
+      #docs-link svg {
         width: 1rem;
         height: 1rem;
         fill: currentColor;
@@ -310,7 +309,37 @@
         font-size: 0.78rem;
         padding: 0.17rem 0.4rem;
       }
-      #viewer-toolbar:not(:has(button:not([hidden]))) { display: none; }
+      #viewer-toolbar:has(#view-switch[hidden]) { display: none; }
+      #view-switch { display: inline-flex; }
+      #view-switch button:first-child { border-radius: 0.375rem 0 0 0.375rem; }
+      #view-switch button:last-child { border-radius: 0 0.375rem 0.375rem 0; border-left: 0; }
+      #view-switch button[aria-pressed="true"],
+      button.primary {
+        color: var(--bg);
+        background: var(--link);
+        border-color: var(--link);
+      }
+      #gallery-progress { width: 8rem; accent-color: var(--link); }
+      .centered-prompt {
+        grid-area: 3 / 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.9rem;
+        overflow: auto;
+        padding: 1rem;
+        text-align: center;
+        color: var(--fg-label);
+      }
+      .centered-prompt[hidden] { display: none; }
+      .centered-prompt :is(h2, p) { margin: 0; }
+      .centered-prompt .row { justify-content: center; }
+      .centered-prompt a { color: var(--link); }
+      .centered-prompt button.primary { font-size: 1rem; padding: 0.6rem 1.2rem; }
+      /* Covers the empty catalog and viewer, but not the status line. */
+      #viewer-footer { grid-row: 4; }
+      #start-screen { grid-area: 1 / 1 / 4 / 2; z-index: 5; background: var(--bg); }
       #gallery-display-controls[hidden] {
         display: none;
       }
@@ -341,6 +370,7 @@
         clip-path: inset(0);
       }
       #catalog {
+        grid-area: 1 / 1;
         border-bottom: 1px solid var(--border);
         display: flex;
         flex-direction: column;
@@ -507,6 +537,7 @@
         color: var(--fg-muted);
         line-height: 1.35;
       }
+      .hint button { margin: 0.5rem 0; }
       .hint p,
       .hint ul {
         margin: 0;
@@ -587,18 +618,18 @@
           <span class="theme-switch" aria-hidden="true"></span>
           <span>Dark</span>
         </label>
-        <a id="docs-link" href="https://mapmanager.github.io/neuromorpho-viewer/docs/" target="_blank" rel="noopener noreferrer">Docs</a>
         <a
-          id="github-link"
-          href="https://github.com/mapmanager/neuromorpho-viewer"
+          id="docs-link"
+          href="https://mapmanager.github.io/neuromorpho-viewer/docs/"
           target="_blank"
           rel="noopener noreferrer"
-          title="GitHub repository"
-          aria-label="Open GitHub repository"
+          title="Documentation"
+          aria-label="Open the documentation"
         >
-          <svg viewBox="0 0 16 16" aria-hidden="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
             <path
-              d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"
+              d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 0-7 .5-9 2zm0 0v14"
+              fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"
             />
           </svg>
         </a>
@@ -630,14 +661,14 @@
           <a id="pubmed-link" href="#" target="_blank" rel="noopener noreferrer" hidden></a>
           <div class="hint">
             <p>
-              Fetch a journal PMID from NeuroMorpho.org, then click a row in the
-              catalog to load that cell’s <code>swc</code> file.<br />
-              Example PMIDs:
+              Enter a paper's PMID and press Fetch, then click a row to see that cell.
+              Try <code>39576005</code> or <code>25980955</code>.
             </p>
-            <ul>
-              <li><code>39576005</code></li>
-              <li><code>25980955</code></li>
-            </ul>
+            <button class="open-example" type="button">Explore an example</button>
+            <p>
+              The example is PMID 39576005,
+              <a href="https://doi.org/10.1002/cne.70001" target="_blank" rel="noopener noreferrer">Luo et al., 2024</a>.
+            </p>
           </div>
         </section>
         <section id="file-panel" hidden>
@@ -687,29 +718,12 @@
         <section id="info-panel" hidden>
           <h2>Info</h2>
           <p>
-            This free website lets you look at, measure and compare neuron
-            reconstructions without installing anything. It has no accounts and no server of
-            its own. Everything runs in your browser.
+            Look at, measure and compare neuron reconstructions in your browser. Files you
+            open from your computer are never uploaded.
           </p>
-          <h3>Start</h3>
-          <ul>
-            <li><strong>Fetch</strong> lists every cell of a paper on NeuroMorpho.Org, by its PMID.</li>
-            <li><strong>Open SWC</strong> or <strong>Open folder</strong> uses SWC files from your
-              computer. They are never uploaded.</li>
-          </ul>
-          <h3>Measure and plot</h3>
-          <p><strong>Run all analyses</strong> in the Analysis panel measures:</p>
-          <ul>
-            <li>Sholl crossings and cable length by distance from the soma</li>
-            <li>primary processes, branch points and process order</li>
-            <li>convex hull volume, area and sphericity</li>
-            <li>path length to each tip and angles at each fork</li>
-          </ul>
-          <p>Click a point in a plot to see that cell in 3D. Runs from a PMID can be saved in
-            this browser.</p>
           <p>
-            The <a href="https://mapmanager.github.io/neuromorpho-viewer/docs/" target="_blank" rel="noopener noreferrer">documentation</a>
-            explains every table and how each measurement is made.
+            <a href="https://mapmanager.github.io/neuromorpho-viewer/docs/" target="_blank" rel="noopener noreferrer">Read the documentation</a>
+            to get started and see how each measurement is made.
           </p>
           <h3>About</h3>
           <p>
@@ -742,10 +756,14 @@
           </div>
         </section>
         <div id="viewer-toolbar" aria-label="Gallery controls">
-          <button id="load-gallery" type="button" hidden>Load gallery</button>
-          <button id="stop-gallery" type="button" hidden>Stop downloads</button>
+          <div id="view-switch" role="group" aria-label="View" hidden>
+            <button id="single-view" type="button" aria-pressed="true">Single</button>
+            <button id="gallery-view" type="button" aria-pressed="false">Gallery</button>
+          </div>
+          <button id="load-gallery" type="button" hidden></button>
+          <progress id="gallery-progress" aria-label="Cells loaded" hidden></progress>
+          <button id="stop-gallery" type="button" hidden>Stop</button>
           <button id="retry-gallery" type="button" hidden>Retry failed</button>
-          <button id="toggle-gallery" type="button" hidden>Show gallery</button>
           <span id="gallery-display-controls" class="row" hidden>
             <button id="reset-gallery-view" type="button" disabled>Reset view</button>
             <label id="gallery-width-control">
@@ -754,8 +772,27 @@
           </span>
         </div>
         <div id="viewer"></div>
+        <section id="view-prompt" class="centered-prompt" hidden>
+          <button id="prompt-gallery" class="primary" type="button"></button>
+          <p>or click a row to see one cell</p>
+        </section>
         <section id="gallery-scroll" aria-label="SWC gallery" hidden>
           <div id="swc-gallery"></div>
+        </section>
+        <section id="start-screen" class="centered-prompt" aria-labelledby="start-title">
+          <h2 id="start-title">See, measure and compare neurons</h2>
+          <button class="open-example primary" type="button">Explore an example</button>
+          <p>
+            136 mouse and monkey neurons, already measured and plotted. About 6 MB.<br />
+            <span class="hint">Cells from <a href="https://doi.org/10.1002/cne.70001" target="_blank" rel="noopener noreferrer">Luo et al., 2024</a>,
+            shared by <a href="https://neuromorpho.org/" target="_blank" rel="noopener noreferrer">NeuroMorpho.Org</a>
+            under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.</span>
+          </p>
+          <p>Or use your own</p>
+          <div class="row">
+            <button id="start-pmid" type="button">Enter a paper's PMID</button>
+            <button id="start-folder" type="button">Open a folder of SWC files</button>
+          </div>
         </section>
         <footer id="viewer-footer">
           <span id="selected-neuron"></span>

@@ -11,12 +11,12 @@ import {
   neuronTableColumns,
   neuronListLabel,
 } from "../neuromorpho/api.ts";
-import { cholinergicLabel, hasCholinergicLabels } from "../neuromorpho/cholinergic.ts";
 import type { NeuroMorphoNeuron } from "../neuromorpho/types.ts";
 import { COMPARTMENT_LABELS, SwcGrid, SwcViewer } from "../swc-viewer/index.ts";
 import { mountAnalysis, type Collection } from "./analysis.ts";
-import { readLocalSwcs, type LocalSwcs } from "./local-swcs.ts";
-import { errorMessage, type CellInput } from "./analysis-run.ts";
+import { readLocalSwcs } from "./local-swcs.ts";
+import { catalogCell, errorMessage } from "./analysis-run.ts";
+import { fetchExample } from "./example.ts";
 import { checkSwc, parseSwc } from "../../packages/morphology-analysis/src/index.ts";
 
 function requireEl<T extends Element>(selector: string): T {
@@ -119,6 +119,8 @@ const openButtons = [
   { button: requireEl<HTMLButtonElement>("#open-swc"), input: fileInput },
   { button: requireEl<HTMLButtonElement>("#open-folder"), input: folderInput },
 ];
+const startScreen = requireEl<HTMLElement>("#start-screen");
+const exampleButtons = document.querySelectorAll<HTMLButtonElement>(".open-example");
 const qaEl = requireEl<HTMLElement>("#qa");
 const morphometryEl = requireEl<HTMLElement>("#morphometry");
 const morphometryDetails = requireEl<HTMLDetailsElement>("#morphometry-details");
@@ -152,8 +154,9 @@ let galleryStatus = "";
 let galleryPaused = false;
 let gallery: SwcGrid | undefined;
 let collection: Collection | null = null;
-/** Texts of the open local files, or null when the collection comes from NeuroMorpho. */
-let localTexts: LocalSwcs["texts"] | null = null;
+/** SWC texts already in the page, for local files and the example. Other cells are downloaded when needed. */
+let storedTexts: ReadonlyMap<number, string> = new Map();
+let isExample = false;
 let localCollections = 0;
 let expectedCatalogSize = 0;
 
@@ -166,6 +169,7 @@ function syncShareUrl(): void {
     view: galleryScroll.hidden ? null : "gallery",
     panel: left?.replace(/-panel$/, ""),
     plots: plots.hidden ? null : "1",
+    example: isExample ? "1" : null,
   };
   for (const [key, value] of Object.entries(state)) {
     if (collection?.pmid && value) url.searchParams.set(key, value);
@@ -256,6 +260,11 @@ function applySwcText(text: string, name: string): number {
   swcTextEl.textContent = text;
   localAnalysisDetails.open = true;
   return nodeCount;
+}
+
+/** Whether the open cells are files from this computer. */
+function isLocal(): boolean {
+  return collection?.pmid === null;
 }
 
 /** Catalog columns of the open collection. */
@@ -353,7 +362,7 @@ function fillNeuronTable(): void {
     for (const column of columns) {
       const cell = document.createElement("td");
       const text = column.value(neuron);
-      if (column.kind === "link" && localTexts) {
+      if (column.kind === "link" && isLocal()) {
         cell.textContent = "—";
       } else if (column.kind === "link") {
         const anchor = document.createElement("a");
@@ -405,7 +414,8 @@ function closeCollection(): void {
   viewerEl.style.visibility = "hidden";
   collection = null;
   // Empty the catalog with the texts, so a local name can never be requested from NeuroMorpho.
-  localTexts = null;
+  storedTexts = new Map();
+  isExample = false;
   neurons = [];
   expectedCatalogSize = 0;
   markSelectedRow(null);
@@ -427,6 +437,7 @@ async function onFetchPmid(restore?: { neuron: number; gallery: boolean }): Prom
   fetchBtn.disabled = true;
   for (const { button } of openButtons) button.disabled = true;
   closeCollection();
+  startScreen.hidden = true;
   setStatus(`Fetching PMID ${pmid}…`);
   collectionSummary.textContent = `Fetching PMID ${pmid}…`;
   try {
@@ -456,6 +467,7 @@ async function onFetchPmid(restore?: { neuron: number; gallery: boolean }): Prom
   } finally {
     fetchBtn.disabled = false;
     for (const { button } of openButtons) button.disabled = false;
+    startScreen.hidden = collection !== null;
     syncGalleryControls();
     analysis.refresh();
   }
@@ -463,12 +475,12 @@ async function onFetchPmid(restore?: { neuron: number; gallery: boolean }): Prom
 
 /** File name of a cell. Local cells are already named by their file. */
 function swcFileName(neuron: NeuroMorphoNeuron): string {
-  return localTexts ? neuron.neuron_name : `${neuron.neuron_name}.CNG.swc`;
+  return isLocal() ? neuron.neuron_name : `${neuron.neuron_name}.CNG.swc`;
 }
 
-/** Text of a cell, from this computer or NeuroMorpho. */
+/** Text of a cell, already in the page or from NeuroMorpho. */
 async function loadSwcText(neuron: NeuroMorphoNeuron, signal: AbortSignal): Promise<string> {
-  return localTexts?.get(neuron.neuron_id) ?? await fetchCngSwcText(neuron, { signal });
+  return storedTexts.get(neuron.neuron_id) ?? await fetchCngSwcText(neuron, { signal });
 }
 
 async function showSelectedSwc(): Promise<void> {
@@ -518,10 +530,11 @@ async function openLocalSwcs(files: File[]): Promise<void> {
     if (fetchBtn.disabled) return; // A PMID fetch started while the files were read.
     closeCollection();
     neurons = local.neurons;
-    localTexts = local.texts;
+    storedTexts = local.texts;
     localCollections += 1;
     collection = { key: `local:${localCollections}`, pmid: null };
     expectedCatalogSize = neurons.length;
+    startScreen.hidden = true;
     collectionSummary.textContent = `${neurons.length} local SWC file(s)`;
     renderTableHeader();
     fillNeuronTable();
@@ -534,6 +547,48 @@ async function openLocalSwcs(files: File[]): Promise<void> {
     setStatus(errorMessage(error), true);
   }
 }
+
+/** Open the stored example with its gallery and finished analysis. */
+async function openExample(neuronId?: number): Promise<void> {
+  if (fetchBtn.disabled) return;
+  const setLoading = (loading: boolean) => {
+    fetchBtn.disabled = loading;
+    for (const { button } of openButtons) button.disabled = loading;
+    for (const button of exampleButtons) {
+      button.disabled = loading;
+      button.textContent = loading ? "Loading the example…" : "Explore an example";
+    }
+  };
+  setLoading(true);
+  setStatus("Loading the example…");
+  try {
+    const example = await fetchExample(import.meta.env.BASE_URL);
+    closeCollection();
+    neurons = example.neurons;
+    storedTexts = new Map(neurons.map((neuron, index) => [neuron.neuron_id, example.texts[index]]));
+    collection = { key: example.pmid, pmid: example.pmid };
+    isExample = true;
+    expectedCatalogSize = neurons.length;
+    startScreen.hidden = true;
+    collectionSummary.textContent = `Example · PMID ${example.pmid} · ${neurons.length} neurons`;
+    setPubmedLink(example.pmid);
+    renderTableHeader();
+    fillNeuronTable();
+    setLoading(false);
+    analysis.refresh();
+    analysis.addRun("example", example.run);
+    void downloadGallery(false);
+    if (neurons.some(neuron => neuron.neuron_id === neuronId)) selectNeuron(neuronId!);
+  } catch (error) {
+    setStatus(errorMessage(error), true);
+  } finally {
+    setLoading(false);
+  }
+}
+
+for (const button of exampleButtons) button.addEventListener("click", () => void openExample());
+requireEl<HTMLButtonElement>("#start-pmid").addEventListener("click", () => pmidInput.select());
+requireEl<HTMLButtonElement>("#start-folder").addEventListener("click", () => folderInput.click());
 
 for (const { button, input } of openButtons) {
   button.addEventListener("click", () => input.click());
@@ -573,7 +628,12 @@ fillNeuronTable();
 const loadGallery = requireEl<HTMLButtonElement>("#load-gallery");
 const stopGallery = requireEl<HTMLButtonElement>("#stop-gallery");
 const retryGallery = requireEl<HTMLButtonElement>("#retry-gallery");
-const toggleGallery = requireEl<HTMLButtonElement>("#toggle-gallery");
+const viewSwitch = requireEl<HTMLElement>("#view-switch");
+const singleViewButton = requireEl<HTMLButtonElement>("#single-view");
+const galleryViewButton = requireEl<HTMLButtonElement>("#gallery-view");
+const galleryProgress = requireEl<HTMLProgressElement>("#gallery-progress");
+const viewPrompt = requireEl<HTMLElement>("#view-prompt");
+const promptGallery = requireEl<HTMLButtonElement>("#prompt-gallery");
 const resetGalleryView = requireEl<HTMLButtonElement>("#reset-gallery-view");
 const galleryDisplayControls = requireEl<HTMLElement>("#gallery-display-controls");
 const galleryLineWidth = requireEl<HTMLInputElement>("#gallery-line-width");
@@ -624,13 +684,14 @@ function selectNeuron(id: number | null, origin: "catalog" | "gallery" | "other"
     updateGallerySwcMetadata();
     if (changed && !galleryStatus) void previewGallerySelection(id);
   }
+  syncGalleryControls();
   syncShareUrl();
   if (!changed) return;
 
   metadataAbort?.abort();
   const neuron = neurons.find(item => item.neuron_id === id);
-  showNeuronRawJson(localTexts ? null : neuron ?? null);
-  if (neuron && localTexts) {
+  showNeuronRawJson(isLocal() ? null : neuron ?? null);
+  if (neuron && isLocal()) {
     morphometryEl.textContent = "Only available for NeuroMorpho cells.";
     return;
   }
@@ -655,7 +716,6 @@ function showGallery(visible: boolean): void {
   galleryScroll.hidden = !visible;
   viewerEl.hidden = visible;
   galleryDisplayControls.hidden = !visible;
-  toggleGallery.textContent = visible ? "Show single view" : "Show gallery";
   if (visible) {
     selectAbort?.abort();
     ensureGallery();
@@ -700,14 +760,30 @@ function ensureGallery(): SwcGrid {
   return gallery;
 }
 
+/** Match the view switch, download buttons and empty-view prompt to the current state. */
 function syncGalleryControls(): void {
   const hasCatalog = !fetchBtn.disabled && neurons.length > 0;
-  loadGallery.hidden = !hasCatalog || !!galleryRun || (!!galleryStatus && !galleryPaused);
-  loadGallery.textContent = galleryPaused ? "Resume downloads" : "Load gallery";
+  const inGallery = !galleryScroll.hidden;
+  const hasTexts = gallerySwcs.size === neurons.length || storedTexts.size === neurons.length;
+  const allCells = `${hasTexts || galleryRun ? "Show" : "Load"} all ${neurons.length} cells`;
+  viewSwitch.hidden = !hasCatalog;
+  singleViewButton.setAttribute("aria-pressed", String(!inGallery));
+  galleryViewButton.setAttribute("aria-pressed", String(inGallery));
+  // A gallery reopened from a link waits for this button before downloading everything.
+  loadGallery.hidden = !hasCatalog || !!galleryRun || !(galleryPaused || (inGallery && !galleryStatus));
+  loadGallery.textContent = galleryPaused ? "Resume" : allCells;
   stopGallery.hidden = !galleryRun;
+  galleryProgress.hidden = !galleryRun && !galleryPaused;
   retryGallery.hidden = !hasCatalog || !!galleryRun || galleryPaused
     || ![...galleryStates.values()].includes("failed");
-  toggleGallery.hidden = !hasCatalog || !gallery;
+  viewPrompt.hidden = !hasCatalog || inGallery || selectedId !== null;
+  promptGallery.textContent = allCells;
+}
+
+/** Switch to the gallery, starting its downloads the first time. */
+function openGallery(): void {
+  if (galleryStatus) showGallery(true);
+  else if (galleryScroll.hidden) void downloadGallery(false);
 }
 
 function storeGallerySwc(grid: SwcGrid, neuron: NeuroMorphoNeuron, swc: string): void {
@@ -723,7 +799,7 @@ function storeGallerySwc(grid: SwcGrid, neuron: NeuroMorphoNeuron, swc: string):
 // Before bulk loading, a restored gallery can fetch just the selected cell.
 async function previewGallerySelection(id: number | null): Promise<void> {
   selectAbort?.abort();
-  const ready = `${neurons.length} neurons · Load gallery to download all`;
+  const ready = `${neurons.length} neurons listed`;
   const neuron = neurons.find(item => item.neuron_id === id);
   if (id === null || !neuron || !gallery || gallerySwcs.has(id)) {
     setStatus(ready);
@@ -782,6 +858,8 @@ async function downloadGallery(retry: boolean): Promise<void> {
     const failed = states.filter(state => state === "failed").length;
     const failures = failed ? ` · ${failed} failed` : "";
     const paused = galleryPaused ? " · paused" : "";
+    galleryProgress.max = total;
+    galleryProgress.value = loaded;
     galleryStatus = `${loaded} of ${total} SWCs loaded${failures}${paused}`;
     renderStatus();
   };
@@ -843,7 +921,12 @@ loadGallery.addEventListener("click", () => void downloadGallery(false));
 retryGallery.addEventListener("click", () => void downloadGallery(true));
 stopGallery.addEventListener("click", () => galleryRun?.abort());
 
-toggleGallery.addEventListener("click", () => showGallery(galleryScroll.hidden));
+singleViewButton.addEventListener("click", () => showGallery(false));
+galleryViewButton.addEventListener("click", openGallery);
+promptGallery.addEventListener("click", () => {
+  if (galleryPaused) void downloadGallery(false);
+  else openGallery();
+});
 resetGalleryView.addEventListener("click", () => {
   if (selectedId !== null) gallery?.resetView(String(selectedId));
 });
@@ -856,40 +939,27 @@ galleryLineWidth.addEventListener("change", () => {
   gallery?.setLineWidth(galleryLineWidthPx);
 });
 
-function analysisCell(neuron: NeuroMorphoNeuron, text: string): CellInput {
-  return {
-    metadata: {
-      neuron_id: neuron.neuron_id,
-      neuron_name: neuron.neuron_name,
-      species: neuron.species?.trim() || null,
-      strain: neuron.strain?.trim() || null,
-      folder: localTexts ? neuron.archive : null,
-      "Ch+/Ch-": hasCholinergicLabels(collection?.pmid ?? null) ? cholinergicLabel(neuron) : null,
-    },
-    text,
-  };
-}
-
 const analysis = mountAnalysis({ sourceFor: scope => {
   if (!collection || !neurons.length) return { reason: "Fetch a PMID or open SWC files first." };
-  const textOf = (id: number) => localTexts?.get(id) ?? gallerySwcs.get(id)?.text
+  const { pmid } = collection;
+  const textOf = (id: number) => storedTexts.get(id) ?? gallerySwcs.get(id)?.text
     ?? (singleSwc?.id === id ? singleSwc.text : undefined);
   if (scope === "selected") {
     const neuron = neurons.find(item => item.neuron_id === selectedId);
     if (!neuron) return { reason: "Select an SWC in the catalog or gallery." };
     const text = textOf(neuron.neuron_id);
     if (text === undefined) return { reason: "Wait for the selected SWC to load." };
-    return { collection, cells: [analysisCell(neuron, text)] };
+    return { collection, cells: [catalogCell(neuron, text, pmid)] };
   }
   if (neurons.length !== expectedCatalogSize) {
     return { reason: `The catalog is incomplete (${neurons.length} of ${expectedCatalogSize} neurons).` };
   }
   const cells = neurons.flatMap(neuron => {
     const text = textOf(neuron.neuron_id);
-    return text === undefined ? [] : [analysisCell(neuron, text)];
+    return text === undefined ? [] : [catalogCell(neuron, text, pmid)];
   });
   if (cells.length !== neurons.length) {
-    return { reason: `Load the full gallery first (${cells.length} of ${neurons.length} SWCs ready).` };
+    return { reason: `Open the gallery to load every cell first (${cells.length} of ${neurons.length} SWCs ready).` };
   }
   return { collection, cells };
 }, currentCollection: () => collection, revealResults: () => {
@@ -900,13 +970,16 @@ analysis.refresh();
 
 const sharedState = new URLSearchParams(window.location.search);
 const sharedPmid = sharedState.get("pmid");
-if (sharedPmid && /^\d+$/.test(sharedPmid)) {
-  pmidInput.value = sharedPmid;
+const sharedExample = sharedState.get("example") === "1";
+if (sharedExample || (sharedPmid && /^\d+$/.test(sharedPmid))) {
   const panel = sharedState.get("panel");
   openLeftPanel(panel ? `${panel}-panel` : null);
-  openPlots(sharedState.get("plots") === "1");
-  void onFetchPmid({
-    neuron: Number(sharedState.get("neuron")),
-    gallery: sharedState.get("view") === "gallery",
-  });
+  const neuron = Number(sharedState.get("neuron"));
+  if (sharedExample) {
+    void openExample(neuron);
+  } else {
+    pmidInput.value = sharedPmid!;
+    openPlots(sharedState.get("plots") === "1");
+    void onFetchPmid({ neuron, gallery: sharedState.get("view") === "gallery" });
+  }
 }

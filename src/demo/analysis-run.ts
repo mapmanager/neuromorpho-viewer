@@ -3,6 +3,8 @@ import {
   bifurcationAngles, cellMorphology, checkSwc, parseSwc, radialCableLength, resolveRadialGrid, shollCrossings, terminalPathLengths,
   type AnalysisTable, type Morphology, type SwcCheck, type TableId,
 } from "../../packages/morphology-analysis/src/index.ts";
+import { cholinergicLabel, hasCholinergicLabels } from "../neuromorpho/cholinergic.ts";
+import type { NeuroMorphoNeuron } from "../neuromorpho/types.ts";
 
 /** Catalog fields supplied by the host and attached to each source row. */
 export type AnalysisCellMetadata = {
@@ -42,6 +44,24 @@ export type AnalysisRun = {
 
 /** Reports progress. Returning false cancels the work. */
 export type Progress = (message: string) => boolean;
+
+/**
+ * Describe one catalog cell to the analysis.
+ * @param pmid - PMID of its collection, or null for local files, whose `archive` is their folder.
+ */
+export function catalogCell(neuron: NeuroMorphoNeuron, text: string, pmid: string | null): CellInput {
+  return {
+    metadata: {
+      neuron_id: neuron.neuron_id,
+      neuron_name: neuron.neuron_name,
+      species: neuron.species?.trim() || null,
+      strain: neuron.strain?.trim() || null,
+      folder: pmid === null ? neuron.archive : null,
+      "Ch+/Ch-": hasCholinergicLabels(pmid) ? cholinergicLabel(neuron) : null,
+    },
+    text,
+  };
+}
 
 /** Message for a thrown value. */
 export function errorMessage(error: unknown): string {

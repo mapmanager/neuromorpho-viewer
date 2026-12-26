@@ -4,6 +4,7 @@ Look at, measure and compare neuron reconstructions in your web browser. There i
 nothing to install and no account to create.
 
 [Open the viewer](https://mapmanager.github.io/neuromorpho-viewer/){ .md-button .md-button--primary }
+[View the code on GitHub](https://github.com/mapmanager/neuromorpho-viewer){ .md-button }
 
 [![The viewer with a gallery of neurons and linked box plots](images/overview.jpg){ width="420" }](images/overview.jpg)
 
@@ -22,11 +23,20 @@ radius and the point it connects to.
 
 ## Get started
 
+### An example
+
+Press **Explore an example** on the start screen, or
+[open it directly](https://mapmanager.github.io/neuromorpho-viewer/?example=1).
+It shows 136 mouse and monkey neurons from
+[Luo et al., 2024](https://doi.org/10.1002/cne.70001), already measured and plotted.
+Click a point in a plot to find that cell in the gallery.
+
 ### Cells from a paper
 
 1. Find the paper's **PMID**, the number in its PubMed address.
 2. Type it in the box at the top and press **Fetch**. Try `39576005`.
-3. Click a row to see that cell in 3D, or press **Load gallery** to see them all.
+3. Click a row to see that cell in 3D, or press **Load all cells** to see
+   them all. **Single** and **Gallery** switch between the two views.
 
 This works for papers whose cells are in
 [NeuroMorpho.Org](https://neuromorpho.org/), a public archive of neuron
@@ -44,7 +54,7 @@ subfolders. Your files are read in your browser and are never uploaded.
 ### Measure and plot
 
 1. Open the **Analysis** panel and choose the selected cell or the full cohort.
-   A paper's full cohort needs its gallery loaded first.
+   A paper's full cohort needs all its cells loaded first.
 2. Press **Run all analyses**.
 3. Choose a table above the plots. Click a point to see that cell in 3D.
 

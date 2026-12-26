@@ -76,8 +76,17 @@ function checkSummary({ cells, skipped }: CheckResult, somaZoneUm: number): stri
   ].join(" · ");
 }
 
-/** Mount the Analysis panel for the current collection. `highlight` marks the selected neuron in the plot. */
-export function mountAnalysis(host: AnalysisHost): { refresh: () => void; highlight: () => void } {
+/** What the page can do with the panel. */
+type AnalysisPanel = {
+  refresh: () => void;
+  /** Mark the selected neuron in the plot. */
+  highlight: () => void;
+  /** Add a finished run to the current collection and show it. A run with the same key is replaced. */
+  addRun: (key: string, run: AnalysisRun) => void;
+};
+
+/** Mount the Analysis panel for the current collection. */
+export function mountAnalysis(host: AnalysisHost): AnalysisPanel {
   const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const scope = get<HTMLSelectElement>("analysis-source");
   const checkButton = get<HTMLButtonElement>("check-swcs");
@@ -220,6 +229,13 @@ export function mountAnalysis(host: AnalysisHost): { refresh: () => void; highli
     if (!busy) status.textContent = "reason" in source ? source.reason : `Ready · ${source.cells.length} SWC(s)`;
   }
 
+  function addRun(key: string, run: AnalysisRun): void {
+    entries()!.set(key, { label: run.label, created_at: run.created_at, run });
+    savedStatus.textContent = "";
+    renderResults(key);
+    host.revealResults();
+  }
+
   /** Run one job at a time on the current source. The job stops if the collection changes. */
   async function withSource(job: (
     source: Extract<Source, { collection: Collection }>, scope: Scope, settings: AnalysisSettings, progress: Progress,
@@ -258,13 +274,9 @@ export function mountAnalysis(host: AnalysisHost): { refresh: () => void; highli
     const { neuron_id, neuron_name } = source.cells[0].metadata;
     const key = selectedScope === "cohort" ? "cohort" : String(neuron_id);
     const label = selectedScope === "cohort" ? "Full cohort" : neuron_name;
-    const created_at = new Date().toISOString();
-    entriesByCollection.get(source.collection.key)!.set(key, { label, created_at, run: {
-      pmid: source.collection.pmid, scope: selectedScope, label, created_at, settings, ...result,
-    } });
-    savedStatus.textContent = "";
-    renderResults(key);
-    host.revealResults();
+    addRun(key, {
+      pmid: source.collection.pmid, scope: selectedScope, label, created_at: new Date().toISOString(), settings, ...result,
+    });
     return `Analyzed ${result.cells.length} SWC(s).`;
   }));
 
@@ -315,5 +327,5 @@ export function mountAnalysis(host: AnalysisHost): { refresh: () => void; highli
     tableByScope[run.scope] = tableSelect.value as TableId;
     void renderRun();
   });
-  return { refresh, highlight: results.highlight };
+  return { refresh, highlight: results.highlight, addRun };
 }
