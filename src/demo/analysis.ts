@@ -10,12 +10,14 @@ import { deleteSavedRun, listSavedRuns, loadSavedRun, saveRun } from "./saved-ru
 type Scope = AnalysisRun["scope"];
 /** One entry in the Run list. A saved run is read from the browser when first opened. */
 type RunEntry = { label: string; created_at: string; savedId?: number; run?: AnalysisRun };
-type Source = { pmid: string; cells: CellInput[] } | { reason: string };
+/** Cells loaded together. `pmid` is null for local files. */
+export type Collection = { key: string; pmid: string | null };
+type Source = { collection: Collection; cells: CellInput[] } | { reason: string };
 
 /** What the panel needs from the page. */
 type AnalysisHost = {
   sourceFor: (scope: Scope) => Source;
-  currentPmid: () => string | null;
+  currentCollection: () => Collection | null;
   revealResults: () => void;
   selectedNeuron: () => number | null;
   selectNeuron: (neuronId: number) => void;
@@ -74,7 +76,7 @@ function checkSummary({ cells, skipped }: CheckResult, somaZoneUm: number): stri
   ].join(" · ");
 }
 
-/** Mount the Analysis panel for the current PMID. `highlight` marks the selected neuron in the plot. */
+/** Mount the Analysis panel for the current collection. `highlight` marks the selected neuron in the plot. */
 export function mountAnalysis(host: AnalysisHost): { refresh: () => void; highlight: () => void } {
   const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const scope = get<HTMLSelectElement>("analysis-source");
@@ -96,18 +98,18 @@ export function mountAnalysis(host: AnalysisHost): { refresh: () => void; highli
   const results = mountAnalysisResults(get("nicepool-result"), {
     selectedNeuron: host.selectedNeuron, onSelect: host.selectNeuron,
   });
-  /** Run list per PMID. Unsaved runs are keyed by source, so a new run replaces the last one. */
-  const entriesByPmid = new Map<string, Map<string, RunEntry>>();
+  /** Run list per collection. Unsaved runs are keyed by source, so a new run replaces the last one. */
+  const entriesByCollection = new Map<string, Map<string, RunEntry>>();
   /** Box plots need several cells, so a single cell opens on its Sholl profile. */
   const tableByScope: Record<Scope, TableId> = { selected: "sholl_crossings", cohort: "cell_morphology" };
   let busy = false;
-  let previousPmid: string | null = null;
+  let previousCollection: Collection | null = null;
   let previousSource = "";
 
   form.append(...Object.values(settingSchemas).map(settingInput));
   form.addEventListener("submit", event => event.preventDefault());
 
-  const entries = () => entriesByPmid.get(host.currentPmid() ?? "");
+  const entries = () => entriesByCollection.get(host.currentCollection()?.key ?? "");
   const selectedEntry = () => entries()?.get(runSelect.value);
   const savedKey = (id: number) => `saved:${id}`;
   const currentScope = (): Scope => scope.value === "cohort" ? "cohort" : "selected";
@@ -140,7 +142,9 @@ export function mountAnalysis(host: AnalysisHost): { refresh: () => void; highli
 
   async function renderRun(): Promise<void> {
     const entry = selectedEntry();
-    saveButton.disabled = !entry || entry.savedId !== undefined;
+    const isLocal = host.currentCollection()?.pmid === null;
+    saveButton.disabled = !entry || entry.savedId !== undefined || isLocal;
+    saveButton.title = isLocal ? "Only runs from a PMID can be saved" : "Save this run in this browser";
     deleteButton.disabled = entry?.savedId === undefined;
     if (entry && !entry.run) {
       results.show(null);
@@ -182,29 +186,32 @@ export function mountAnalysis(host: AnalysisHost): { refresh: () => void; highli
     void renderRun();
   }
 
-  /** Add the runs saved in this browser to a PMID's list the first time it is opened. */
-  async function openPmid(pmid: string): Promise<void> {
-    if (entriesByPmid.has(pmid)) return;
+  /** Start a collection's run list the first time it opens, with any runs saved for its PMID. */
+  async function openCollection({ key, pmid }: Collection): Promise<void> {
+    if (entriesByCollection.has(key)) return;
     const list = new Map<string, RunEntry>();
-    entriesByPmid.set(pmid, list);
+    entriesByCollection.set(key, list);
+    if (pmid === null) return;
     try {
       for (const { id, ...saved } of await listSavedRuns(pmid)) list.set(savedKey(id), { ...saved, savedId: id });
-      if (host.currentPmid() === pmid) renderResults();
+      if (host.currentCollection()?.key === key) renderResults();
     } catch (error) {
       savedStatus.textContent = `Saved runs are unavailable: ${errorMessage(error)}`;
     }
   }
 
   function refresh(): void {
-    const pmid = host.currentPmid();
-    if (pmid !== previousPmid) {
-      previousPmid = pmid;
+    const collection = host.currentCollection();
+    if (collection?.key !== previousCollection?.key) {
+      // Local files get a new key each time they are opened, so their runs cannot be reached again.
+      if (previousCollection?.pmid === null) entriesByCollection.delete(previousCollection.key);
+      previousCollection = collection;
       savedStatus.textContent = "";
       renderResults();
-      if (pmid) void openPmid(pmid);
+      if (collection) void openCollection(collection);
     }
     // A check describes one source, so drop it when that source changes.
-    const sourceKey = `${pmid}:${currentScope() === "cohort" ? "cohort" : host.selectedNeuron()}`;
+    const sourceKey = `${collection?.key}:${currentScope() === "cohort" ? "cohort" : host.selectedNeuron()}`;
     if (sourceKey !== previousSource) {
       previousSource = sourceKey;
       showCheck(null);
@@ -214,9 +221,9 @@ export function mountAnalysis(host: AnalysisHost): { refresh: () => void; highli
     if (!busy) status.textContent = "reason" in source ? source.reason : `Ready · ${source.cells.length} SWC(s)`;
   }
 
-  /** Run one job at a time on the current source. The job stops if the PMID changes. */
+  /** Run one job at a time on the current source. The job stops if the collection changes. */
   async function withSource(job: (
-    source: Extract<Source, { pmid: string }>, scope: Scope, settings: AnalysisSettings, progress: Progress,
+    source: Extract<Source, { collection: Collection }>, scope: Scope, settings: AnalysisSettings, progress: Progress,
   ) => Promise<string | null>): Promise<void> {
     const selectedScope = currentScope();
     const source = host.sourceFor(selectedScope);
@@ -226,7 +233,7 @@ export function mountAnalysis(host: AnalysisHost): { refresh: () => void; highli
     let outcome: string | null;
     try {
       outcome = await job(source, selectedScope, readSettings(), message => {
-        if (host.currentPmid() !== source.pmid) return false;
+        if (host.currentCollection()?.key !== source.collection.key) return false;
         if (message) status.textContent = message;
         return true;
       });
@@ -235,7 +242,7 @@ export function mountAnalysis(host: AnalysisHost): { refresh: () => void; highli
     }
     busy = false;
     refresh();
-    if (outcome && host.currentPmid() === source.pmid) status.textContent = outcome;
+    if (outcome && host.currentCollection()?.key === source.collection.key) status.textContent = outcome;
   }
 
   checkButton.addEventListener("click", () => void withSource(async (source, _scope, settings, progress) => {
@@ -253,8 +260,8 @@ export function mountAnalysis(host: AnalysisHost): { refresh: () => void; highli
     const key = selectedScope === "cohort" ? "cohort" : String(neuron_id);
     const label = selectedScope === "cohort" ? "Full cohort" : neuron_name;
     const created_at = new Date().toISOString();
-    entriesByPmid.get(source.pmid)!.set(key, { label, created_at, run: {
-      pmid: source.pmid, scope: selectedScope, label, created_at, settings, ...result,
+    entriesByCollection.get(source.collection.key)!.set(key, { label, created_at, run: {
+      pmid: source.collection.pmid, scope: selectedScope, label, created_at, settings, ...result,
     } });
     savedStatus.textContent = "";
     renderResults(key);

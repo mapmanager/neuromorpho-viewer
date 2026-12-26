@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: If you use this software, please cite it as below.
+type: software
+title: "Neuron Morphology Viewer: 3D SWC, Sholl and Convex Hull Analysis"
+abstract: >-
+  Browser-based viewer for neuron reconstructions in SWC format. Loads the cells
+  of a paper from NeuroMorpho.Org by PMID, measures Sholl profiles, branching and
+  convex hulls, and plots groups of cells.
+authors:
+  - family-names: Cudmore
+    given-names: Robert H.
+    orcid: "https://orcid.org/0000-0002-0440-1704"
+license: GPL-3.0-only
+repository-code: https://github.com/mapmanager/neuromorpho-viewer
+url: https://mapmanager.github.io/neuromorpho-viewer/
+keywords:
+  - neuroscience
+  - neuron morphology
+  - SWC
+  - NeuroMorpho.Org
+  - Sholl analysis
+  - convex hull

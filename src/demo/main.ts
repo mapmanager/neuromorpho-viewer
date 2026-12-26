@@ -14,7 +14,8 @@ import {
 } from "../neuromorpho/api.ts";
 import type { NeuroMorphoNeuron } from "../neuromorpho/types.ts";
 import { COMPARTMENT_LABELS, SwcGrid, SwcViewer } from "../swc-viewer/index.ts";
-import { mountAnalysis } from "./analysis.ts";
+import { mountAnalysis, type Collection } from "./analysis.ts";
+import { readLocalSwcs, type LocalSwcs } from "./local-swcs.ts";
 import { errorMessage, type CellInput } from "./analysis-run.ts";
 import { checkSwc, parseSwc } from "../../packages/morphology-analysis/src/index.ts";
 
@@ -112,8 +113,12 @@ plotsToggle.addEventListener("click", () => {
   openPlots(plots.hidden);
   syncShareUrl();
 });
-// Local Open SWC file input — restore with #file in index.html when re-enabled.
-// const fileInput = requireEl<HTMLInputElement>("#file");
+const fileInput = requireEl<HTMLInputElement>("#file");
+const folderInput = requireEl<HTMLInputElement>("#folder");
+const openButtons = [
+  { button: requireEl<HTMLButtonElement>("#open-swc"), input: fileInput },
+  { button: requireEl<HTMLButtonElement>("#open-folder"), input: folderInput },
+];
 const qaEl = requireEl<HTMLElement>("#qa");
 const morphometryEl = requireEl<HTMLElement>("#morphometry");
 const morphometryDetails = requireEl<HTMLDetailsElement>("#morphometry-details");
@@ -146,21 +151,24 @@ let viewerStatusError = false;
 let galleryStatus = "";
 let galleryPaused = false;
 let gallery: SwcGrid | undefined;
-let loadedPmid: string | null = null;
+let collection: Collection | null = null;
+/** Texts of the open local files, or null when the collection comes from NeuroMorpho. */
+let localTexts: LocalSwcs["texts"] | null = null;
+let localCollections = 0;
 let expectedCatalogSize = 0;
 
 function syncShareUrl(): void {
   const url = new URL(window.location.href);
   const left = leftPanelButtons.find(item => !item.panel.hidden)?.panel.id;
   const state = {
-    pmid: loadedPmid,
+    pmid: collection?.pmid,
     neuron: selectedId?.toString(),
     view: galleryScroll.hidden ? null : "gallery",
     panel: left?.replace(/-panel$/, ""),
     plots: plots.hidden ? null : "1",
   };
   for (const [key, value] of Object.entries(state)) {
-    if (loadedPmid && value) url.searchParams.set(key, value);
+    if (collection?.pmid && value) url.searchParams.set(key, value);
     else url.searchParams.delete(key);
   }
   if (url.href !== window.location.href) history.replaceState(null, "", url);
@@ -239,13 +247,15 @@ function clearSwcText(message = "No morphology loaded."): void {
   swcTextEl.textContent = message;
 }
 
-function applySwcText(text: string, name: string): void {
+/** Show one SWC file and its check. Returns the number of samples the viewer could draw. */
+function applySwcText(text: string, name: string): number {
   // Preserve viewer display state (tubes/lines, line width, scale bar, chrome).
   // loadSwcText rebuilds geometry and fits the camera to the new structure.
-  viewer.loadSwcText(text);
+  const { nodeCount } = viewer.loadSwcText(text);
   qaEl.textContent = formatSwcCheck(text, name);
   swcTextEl.textContent = text;
   localAnalysisDetails.open = true;
+  return nodeCount;
 }
 
 function sortedNeurons(): NeuroMorphoNeuron[] {
@@ -331,7 +341,9 @@ function fillNeuronTable(): void {
     for (const column of NEURON_TABLE_COLUMNS) {
       const cell = document.createElement("td");
       const text = column.value(neuron);
-      if (column.kind === "link") {
+      if (column.kind === "link" && localTexts) {
+        cell.textContent = "—";
+      } else if (column.kind === "link") {
         const anchor = document.createElement("a");
         anchor.href = text;
         anchor.target = "_blank";
@@ -373,27 +385,38 @@ function markSelectedRow(neuronId: number | null, reveal = false): void {
   }
 }
 
-async function onFetchPmid(restore?: { neuron: number; gallery: boolean }): Promise<void> {
-  if (fetchBtn.disabled) return;
-  const pmid = pmidInput.value.trim();
+/** Close the current collection and clear everything shown for it. */
+function closeCollection(): void {
   selectAbort?.abort();
   metadataAbort?.abort();
   singleSwc = undefined;
   viewerEl.style.visibility = "hidden";
-  fetchBtn.disabled = true;
-  loadedPmid = null;
+  collection = null;
+  // Empty the catalog with the texts, so a local name can never be requested from NeuroMorpho.
+  localTexts = null;
+  neurons = [];
   expectedCatalogSize = 0;
   markSelectedRow(null);
   clearGallery();
   sortKey = null;
   sortDir = "asc";
-  setStatus(`Fetching PMID ${pmid}…`);
+  renderTableHeader();
+  fillNeuronTable();
   setPubmedLink(null);
-  collectionSummary.textContent = `Fetching PMID ${pmid}…`;
   showNeuronRawJson(null);
   clearMorphometry("Select a catalog neuron to load NeuroMorpho Measurements.");
   clearSwcText();
   qaEl.textContent = "No morphology loaded.";
+}
+
+async function onFetchPmid(restore?: { neuron: number; gallery: boolean }): Promise<void> {
+  if (fetchBtn.disabled) return;
+  const pmid = pmidInput.value.trim();
+  fetchBtn.disabled = true;
+  for (const { button } of openButtons) button.disabled = true;
+  closeCollection();
+  setStatus(`Fetching PMID ${pmid}…`);
+  collectionSummary.textContent = `Fetching PMID ${pmid}…`;
   try {
     const result = await fetchNeuronsByPmid(pmid);
     neurons = result.neurons;
@@ -406,7 +429,7 @@ async function onFetchPmid(restore?: { neuron: number; gallery: boolean }): Prom
       ? `${total} neurons found`
       : `${neurons.length} of ${total} neurons listed`);
     setPubmedLink(pmid);
-    loadedPmid = pmid;
+    collection = { key: pmid, pmid };
     if (restore?.gallery && neurons.length) showGallery(true);
     if (restore && neurons.some(neuron => neuron.neuron_id === restore.neuron)) {
       selectNeuron(restore.neuron);
@@ -415,17 +438,25 @@ async function onFetchPmid(restore?: { neuron: number; gallery: boolean }): Prom
     }
     syncShareUrl();
   } catch (error) {
-    neurons = [];
     collectionSummary.textContent = "No collection loaded.";
-    renderTableHeader();
-    fillNeuronTable();
     setStatus(error instanceof Error ? error.message : String(error), true);
     setPubmedLink(null);
   } finally {
     fetchBtn.disabled = false;
+    for (const { button } of openButtons) button.disabled = false;
     syncGalleryControls();
     analysis.refresh();
   }
+}
+
+/** File name of a cell. Local cells are already named by their file. */
+function swcFileName(neuron: NeuroMorphoNeuron): string {
+  return localTexts ? neuron.neuron_name : `${neuron.neuron_name}.CNG.swc`;
+}
+
+/** Text of a cell, from this computer or NeuroMorpho. */
+async function loadSwcText(neuron: NeuroMorphoNeuron, signal: AbortSignal): Promise<string> {
+  return localTexts?.get(neuron.neuron_id) ?? await fetchCngSwcText(neuron, { signal });
 }
 
 async function showSelectedSwc(): Promise<void> {
@@ -451,9 +482,9 @@ async function showSelectedSwc(): Promise<void> {
   qaEl.textContent = "Loading SWC…";
   setStatus("Loading SWC…");
   try {
-    const text = gallerySwcs.get(neuron.neuron_id)?.text ?? await fetchCngSwcText(neuron, { signal });
+    const text = gallerySwcs.get(neuron.neuron_id)?.text ?? await loadSwcText(neuron, signal);
     if (signal.aborted) return;
-    applySwcText(text, `${neuron.neuron_name}.CNG.swc`);
+    if (!applySwcText(text, swcFileName(neuron))) throw new Error(`${neuron.neuron_name}: no SWC samples found.`);
     singleSwc = { id: neuron.neuron_id, text, check: qaEl.textContent ?? "" };
     analysis.refresh();
     viewerEl.style.visibility = "";
@@ -466,19 +497,40 @@ async function showSelectedSwc(): Promise<void> {
   }
 }
 
-/*
-fileInput.addEventListener("change", async () => {
-  const file = fileInput.files?.[0];
-  if (!file) return;
-  markSelectedRow(null);
-  showNeuronRawJson(null);
-  clearMorphometry("Select a catalog neuron to load NeuroMorpho Measurements.");
-  clearSwcText("Loading local SWC…");
-  const text = await file.text();
-  applySwcText(text, file.name);
-  setStatus(`Loaded local file ${file.name}`);
-});
-*/
+/** Open local SWC files as the current collection. Nothing is uploaded. */
+async function openLocalSwcs(files: File[]): Promise<void> {
+  if (fetchBtn.disabled) return;
+  try {
+    const local = await readLocalSwcs(files);
+    if (!local.neurons.length) throw new Error("No .swc files found.");
+    if (fetchBtn.disabled) return; // A PMID fetch started while the files were read.
+    closeCollection();
+    neurons = local.neurons;
+    localTexts = local.texts;
+    localCollections += 1;
+    collection = { key: `local:${localCollections}`, pmid: null };
+    expectedCatalogSize = neurons.length;
+    collectionSummary.textContent = `${neurons.length} local SWC file(s)`;
+    renderTableHeader();
+    fillNeuronTable();
+    setStatus(`${neurons.length} SWC file(s) opened`);
+    syncGalleryControls();
+    analysis.refresh();
+    if (neurons.length === 1) selectNeuron(neurons[0].neuron_id);
+    else syncShareUrl();
+  } catch (error) {
+    setStatus(errorMessage(error), true);
+  }
+}
+
+for (const { button, input } of openButtons) {
+  button.addEventListener("click", () => input.click());
+  input.addEventListener("change", () => {
+    const files = Array.from(input.files ?? []);
+    input.value = ""; // Allow the same choice to be opened again.
+    if (files.length) void openLocalSwcs(files);
+  });
+}
 
 tableBody.addEventListener("click", (event) => {
   const target = event.target;
@@ -568,7 +620,11 @@ function selectNeuron(id: number | null, origin: "catalog" | "gallery" | "other"
 
   metadataAbort?.abort();
   const neuron = neurons.find(item => item.neuron_id === id);
-  showNeuronRawJson(neuron ?? null);
+  showNeuronRawJson(localTexts ? null : neuron ?? null);
+  if (neuron && localTexts) {
+    morphometryEl.textContent = "Only available for NeuroMorpho cells.";
+    return;
+  }
   morphometryEl.textContent = neuron ? "Loading Morphometry…" : "Select a catalog row or gallery tile.";
   if (!neuron) return;
 
@@ -602,7 +658,7 @@ function showGallery(visible: boolean): void {
   }
   renderStatus();
   syncGalleryControls();
-  if (loadedPmid) syncShareUrl();
+  if (collection) syncShareUrl();
 }
 
 function clearGallery(): void {
@@ -649,7 +705,7 @@ function storeGallerySwc(grid: SwcGrid, neuron: NeuroMorphoNeuron, swc: string):
   grid.load(String(neuron.neuron_id), swc);
   gallerySwcs.set(neuron.neuron_id, {
     text: swc,
-    check: formatSwcCheck(swc, `${neuron.neuron_name}.CNG.swc`),
+    check: formatSwcCheck(swc, swcFileName(neuron)),
   });
   galleryStates.set(neuron.neuron_id, "loaded");
   analysis.refresh();
@@ -678,7 +734,7 @@ async function previewGallerySelection(id: number | null): Promise<void> {
   galleryStates.set(id, "loading");
   updateGallerySwcMetadata();
   try {
-    const swc = singleSwc?.id === id ? singleSwc.text : await fetchCngSwcText(neuron, { signal });
+    const swc = singleSwc?.id === id ? singleSwc.text : await loadSwcText(neuron, signal);
     if (signal.aborted) return;
     storeGallerySwc(grid, neuron, swc);
     setStatus(ready);
@@ -740,7 +796,7 @@ async function downloadGallery(retry: boolean): Promise<void> {
       if (selectedId === neuron.neuron_id) updateGallerySwcMetadata();
       try {
         const swc = singleSwc?.id === neuron.neuron_id
-          ? singleSwc.text : await fetchCngSwcText(neuron, { signal: run.signal });
+          ? singleSwc.text : await loadSwcText(neuron, run.signal);
         if (run.signal.aborted) break;
         storeGallerySwc(grid, neuron, swc);
       } catch (error) {
@@ -799,6 +855,7 @@ function analysisCell(neuron: NeuroMorphoNeuron, text: string): CellInput {
       neuron_name: neuron.neuron_name,
       species: neuron.species?.trim() || null,
       strain: neuron.strain?.trim() || null,
+      folder: localTexts ? neuron.archive : null,
       "Ch+/Ch-": status === "—" ? null : status,
     },
     text,
@@ -806,26 +863,28 @@ function analysisCell(neuron: NeuroMorphoNeuron, text: string): CellInput {
 }
 
 const analysis = mountAnalysis({ sourceFor: scope => {
-  if (!loadedPmid || !neurons.length) return { reason: "Fetch a PMID to analyze SWCs." };
+  if (!collection || !neurons.length) return { reason: "Fetch a PMID or open SWC files first." };
+  const textOf = (id: number) => localTexts?.get(id) ?? gallerySwcs.get(id)?.text
+    ?? (singleSwc?.id === id ? singleSwc.text : undefined);
   if (scope === "selected") {
     const neuron = neurons.find(item => item.neuron_id === selectedId);
     if (!neuron) return { reason: "Select an SWC in the catalog or gallery." };
-    const text = gallerySwcs.get(neuron.neuron_id)?.text
-      ?? (singleSwc?.id === neuron.neuron_id ? singleSwc.text : undefined);
+    const text = textOf(neuron.neuron_id);
     if (text === undefined) return { reason: "Wait for the selected SWC to load." };
-    return { pmid: loadedPmid, cells: [analysisCell(neuron, text)] };
+    return { collection, cells: [analysisCell(neuron, text)] };
   }
   if (neurons.length !== expectedCatalogSize) {
     return { reason: `The catalog is incomplete (${neurons.length} of ${expectedCatalogSize} neurons).` };
   }
-  if (gallerySwcs.size !== neurons.length) {
-    return { reason: `Load the full gallery first (${gallerySwcs.size} of ${neurons.length} SWCs ready).` };
+  const cells = neurons.flatMap(neuron => {
+    const text = textOf(neuron.neuron_id);
+    return text === undefined ? [] : [analysisCell(neuron, text)];
+  });
+  if (cells.length !== neurons.length) {
+    return { reason: `Load the full gallery first (${cells.length} of ${neurons.length} SWCs ready).` };
   }
-  return {
-    pmid: loadedPmid,
-    cells: neurons.map(neuron => analysisCell(neuron, gallerySwcs.get(neuron.neuron_id)!.text)),
-  };
-}, currentPmid: () => loadedPmid, revealResults: () => {
+  return { collection, cells };
+}, currentCollection: () => collection, revealResults: () => {
   openPlots(true);
   syncShareUrl();
 }, selectedNeuron: () => selectedId, selectNeuron });

@@ -11,6 +11,8 @@ export type AnalysisCellMetadata = {
   species: string | null;
   strain: string | null;
   "Ch+/Ch-": string | null;
+  /** Folder of a local file. Null for catalog cells. */
+  folder: string | null;
 };
 
 /** One SWC file waiting to be read. */
@@ -27,7 +29,8 @@ export type CheckResult = {
 
 /** Every table for every readable cell. Structured-clone safe. */
 export type AnalysisRun = {
-  pmid: string;
+  /** Null for local files, which cannot be saved. */
+  pmid: string | null;
   scope: "selected" | "cohort";
   label: string;
   created_at: string;

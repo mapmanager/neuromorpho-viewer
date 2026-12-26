@@ -14,21 +14,6 @@ checked-out code for current behavior and the roadmap for scientific
 definitions and recorded verification. This document covers the decisions and
 findings needed to resume the project.
 
-**First prompt in the local Mac Codex project**
-
-> Examine the merged viewer and suggest a simple GUI layout for editable
-> analysis parameters and NicePool pooled plots. Keep the catalog visible
-> and preserve the single viewer and gallery workflow. No edits yet.
-> Ask, do not guess.
-
-Start the Mac chat in Codex under the existing local project, using the
-checkout above. Confirm branch, status, and the files on disk. The first
-deliverable is a GUI proposal in chat. Implementation awaits agreement on
-the layout and interaction. The intended later implementation is to wire
-in the engine, use schemas for editable parameters, and use NicePool for
-plots from one local SWC, a local folder, or a NeuroMorpho PMID. Verify the
-combined workflow with Rolemage.
-
 ## Current viewer
 
 The merged app is a static Vite/TypeScript app with Three.js rendering.
@@ -45,8 +30,30 @@ views. Both modes share the selected neuron and metadata and default to
 Selecting one tile keeps the others visible. Preserve the gallery state
 across mode changes, including while files load. The PR recorded local Mac
 build and test results, plus browser checks with PMID `39576005` (136 cells)
-and `25980955` (592 cells). These are gallery checks. Browser integration
-with the morphology engine and NicePool is pending.
+and `25980955` (592 cells).
+
+The Analysis panel checks SWC files and runs every analysis with one button, on
+the selected cell or the whole collection. A collection is a PMID, one local file
+or a local folder. The code is split by job:
+
+| File | Role |
+|---|---|
+| `src/demo/analysis-run.ts` | Checks files and runs all analyses. No DOM access. |
+| `src/demo/analysis.ts` | Panel, settings, and the Run and Table lists. |
+| `src/demo/analysis-results.ts` | NicePool adapter, starting plots, and selection link. |
+| `src/demo/local-swcs.ts` | Lists local SWC files as catalog entries. |
+| `src/demo/saved-runs.ts` | Saved runs in IndexedDB, one record per run. |
+
+- Settings are the soma zone (5 µm) and radial step (10 µm). The package accepts
+  more, including explicit radii, an XYZ center and a compartment filter.
+- Unreadable files are skipped and listed. Warnings never change the data.
+- All cells in a run share one radial grid.
+- Clicking a plotted point selects its neuron everywhere. A lasso over several
+  neurons, clearing the plot, and averaged points leave the page alone.
+- Saved runs carry their settings and version numbers. Loading does not convert
+  older runs. Run the analyses again and save instead.
+- Local files have no species, so their plots group by folder. Their IDs last only
+  while the collection is open, so their runs cannot be saved.
 
 ## Scientific background and reference dataset
 
@@ -75,7 +82,8 @@ separate scientific result.
 
 The audit covered all 136 standardized files (76 mouse, 60 labeled monkey by
 the catalog), 383,089 samples, 1,502 tips, and 1,366 binary forks including
-110 root forks. Every node is type 6, **unspecified neurite**. Each tracing
+110 root forks. The default 5 µm soma zone leaves out 286 of these
+forks, so the package reports 1,080. Every node is type 6, **unspecified neurite**. Each tracing
 has one root, node 1 at (0,0,0), and the metadata says “Neurites, No Soma.”
 NeuroM 3.2.11 with MorphIO 3.5.1 interpreted all files as soma-free. The
 110 two-daughter roots have a one-point section in MorphIO, and daughter
@@ -124,11 +132,11 @@ taper. Defer persistence and pairwise shape analysis until there is a use case.
 The agreed location is `packages/morphology-analysis/` inside the viewer
 repo. This keeps local development simple while preserving a package
 boundary. Revisit a separate repository when independent release,
-ownership, licensing or a second consumer warrants it. The package has no
-runtime dependencies and keeps browser I/O, rendering, archive requests,
-parallel scheduling and plots in the host. It has its own TypeScript
-configuration and package export. Current builds use the root checkout's
-TypeScript dev dependency.
+ownership, licensing or a second consumer warrants it. Its one runtime
+dependency is Three.js, for convex hull faces. It keeps browser I/O, rendering,
+archive requests, parallel scheduling and plots in the host. It has its own
+TypeScript configuration and package export. Current builds use the root
+checkout's TypeScript dev dependency.
 
 Read the [package API guide](packages/morphology-analysis/README.md).
 `parseSwc` validates one connected rooted tree and preserves original
@@ -139,15 +147,19 @@ and import its public entry point. Keep deep imports out of the host.
 
 | API | Rows and scientific behavior |
 |---|---|
+| `checkSwc` | Describes how a file writes its soma and lists warnings. Not a table. |
+| `cellMorphology` | `cell_morphology`, one row per cell with branching, cable length, convex hull and extents. |
 | `shollCrossings` | `sholl_crossings`, one row per radius and selected compartment. Exact segment–sphere crossings include double crossings, exclude tangencies and terminal-only contact, and count a shared SWC node once when incident selected cable occupies both sides. Boundary tolerance is 1e-9 µm. |
 | `radialCableLength` | `radial_cable_length`, one row per shell and selected compartment. Clip edges to half-open radial shells and check conservation when shells span the arbor. |
 | `terminalPathLengths` | `terminal_path_lengths`, one row per original tip. Rolemage paths start at the root and retain its outgoing edge. Type-1 soma cases start at the first non-soma point and exclude the soma attachment edge for this metric. |
-| `bifurcationAngles` | `bifurcation_angles`, one row per binary fork. The local angle uses the first noncoincident point in each daughter section. The remote angle uses the section endpoints. Section boundaries include forks, tips, and type transitions. Root forks are included by default and identifiable. Undefined vectors yield null and diagnostics. Multifurcations are reported. |
+| `bifurcationAngles` | `bifurcation_angles`, one row per binary fork. The local angle uses the first noncoincident point in each daughter section. The remote angle uses the section endpoints. Section boundaries include forks, tips, and type transitions. Forks inside the soma are skipped. Undefined vectors yield null and diagnostics. Multifurcations are reported. |
 
-Radial analysis defaults to the root coordinate and accepts an explicit XYZ
-center. Filter radial edges by child type. Radial cable includes edges from
-a soma onto a neurite. For terminal lengths, filter tips by type while
-keeping their full upstream paths. For angles retain both daughter types.
+Every measurement uses the same
+[soma rules](packages/morphology-analysis/README.md#how-the-soma-is-handled).
+Radial analysis is centered on the soma and accepts an explicit XYZ center.
+Filter radial edges by child type. Lines from a type-1 soma sample to a neurite
+are left out. For terminal lengths, filter tips by type while keeping their full
+upstream paths. For angles retain both daughter types.
 
 Each result is a named, versioned rectangular table, with stable row/cell
 IDs, row grain, column schema, diagnostics and the resolved analysis
@@ -161,49 +173,16 @@ where applicable. Runtime validation follows the same schema. The effective
 inputs, resolved center and applicable conventions are saved alongside the
 rows, so a future edit to a form cannot change the provenance of an older
 result. Preserve the JSON result envelope on export. A CSV alone needs
-companion settings metadata. Radius grids are currently explicit inputs.
-A possible step/range editor is a GUI decision. A generated grid must be
-visible or inspectable and saved as the exact effective grid.
+companion settings metadata. Radius grids come from the radial step unless
+explicit radii are given, and the exact grid is saved with each table.
 
-## GUI design questions for the next chat
+## Open work
 
-- Inspect the current layout first. Propose where controls, analysis status,
-  the result-table selector, and plots should live while the catalog stays
-  visible and single/gallery workflow remains available.
-- Decide which cohort the Run action uses, especially when only part of a
-  PMID gallery has loaded or files failed. Reuse the existing fetch state
-  without a parallel download system. Decide how users see skipped or failed
-  files and the parameters attached to the displayed result.
-- Use [NicePool's data API](https://mapmanager.github.io/mapmanager-web-components/nicepool/data-and-selection-api/)
-  and framework-neutral `<nice-pool>`. Its package is currently marked
-  private in the [manifest](https://github.com/mapmanager/mapmanager-web-components/blob/main/packages/nicepool/package.json).
-  Verify the supported way to consume a pinned custom-element build before
-  selecting a dependency or changing the build setup.
-- One thin adapter should project visible columns and the stable row ID into
-  NicePool's schema. Add catalog or local collection metadata at the host
-  boundary. Use rectangular scalar rows with null for missing values.
-  NicePool uses `category` for selector grouping and `categorical` for
-  eligible grouping/color columns. It has no dedicated description, units
-  or visibility fields. `setData()` resets the workspace. For a compatible
-  refresh, `replaceData()` preserves valid plot state and selection.
-  A first version can populate one completed batch. A point selection can
-  map back to a cell via the row ID. Histogram bin-to-row selection is not
-  currently provided.
-- Make the observation grain visible. A distribution across forks or tips
-  gives a more branched cell more points. A species comparison with equal
-  cell weights needs a declared per-cell summary. Plot Sholl against radius
-  or compare the same radius across cells. Pool tables only when definitions
-  and settings are compatible, accounting for per-cell resolved roots.
-- Review responsiveness for large batches. Worker scheduling was proposed
-  at the host boundary and can be decided with the GUI workflow. Keep the
-  view/navigation responsive and preserve the existing gallery state.
-
-The older discoverability proposal is still optional work: use “3D SWC
-Neuron Morphology Viewer” in the README and HTML title, lead with links and
-steps for opening a local SWC or using PMID `39576005`, and add a matching
-GitHub About and HTML description. These changes were drafted in chat and
-were outside the engine implementation. The two public entry paths are
-useful even if the analysis panel ships later.
+- Compare species with a mean Sholl curve each. NicePool averages by one column.
+- Compare cells at one radius, using the radius as a NicePool filter.
+- Average tips and forks per cell before comparing groups. A more branched cell
+  has more points, and points from one cell are not independent.
+- Add a log axis to NicePool. Hull volumes span several orders of magnitude.
 
 ## Verification and local startup
 
@@ -221,7 +200,6 @@ From the root of the Mac checkout:
 npm ci
 npm test
 npm run build
-npm test --prefix packages/morphology-analysis
 npm run build --prefix packages/morphology-analysis
 npm run verify:rolemage --prefix packages/morphology-analysis -- /path/to/rolemage-swcs
 npm run dev -- --host 127.0.0.1
@@ -243,4 +221,5 @@ soma attachment lengths, mixed types, and degenerate angles. The included
 Rolemage verifier checks the full cohort's counts, cable conservation and
 independent upstream path sums. The NumPy/NeuroM comparison was a separate
 workspace check. Re-run the relevant verification when changing formulas,
-scope, or dataset. The next round begins with GUI design review only.
+scope, or dataset. `compare_with_scipy.py` in the package recalculates the
+per-cell table with NumPy and SciPy.

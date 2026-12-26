@@ -6,8 +6,9 @@ Build the headless TypeScript engine in `packages/morphology-analysis/`.
 Use its public entry point in Node and the browser. Keep catalog fetching,
 filesystem access, workers, plotting, and rendering in the host application.
 
-The initial outputs are Sholl crossings, cable length per radial shell,
-terminal path lengths, and local and remote bifurcation angles. Use NeuroM
+The outputs are Sholl crossings, cable length per radial shell, terminal path
+lengths, local and remote bifurcation angles, and one row per cell with
+branching, cable length, convex hull and extents. Use NeuroM
 3.2.11 as the reference for metric definitions and known differences.
 [NeuroM source](https://github.com/openbraininstitute/NeuroM/tree/v3.2.11/neurom/features)
 
@@ -24,7 +25,8 @@ Rolemage, while the standardized download path uses lowercase `rolemage`.
 There are 246 edges out of roots, 1,502 tips and 1,256 non-root binary forks.
 Another 110 binary forks are roots. MorphIO exposes 2,868 sections, including
 110 one-point root sections. These contribute no cable. Preserve real root
-edges and root fork identity. Use additional labeled fixtures to verify
+edges. Forks within 5 µm of the root count as part of the soma by default, which
+leaves 1,080 of the 1,366 forks. Use additional labeled fixtures to verify
 compartment selection and section breaks at type transitions.
 
 ## Metric definitions and verification
@@ -34,7 +36,8 @@ compartment selection and section breaks at type transitions.
   touches the sphere. Count a shared node once when selected incident cable
   occupies both sides locally. NeuroM uses endpoint bracketing, so compare its
   results with that known difference in mind.
-- Radial cable length clips every selected edge to the supplied shell bounds.
+- Radial cable length clips every selected edge to the shell bounds. It leaves
+  out lines from a type-1 soma sample to a neurite, as Sholl does.
   Check length conservation when the shell grid covers the whole arbor.
 - Terminal path length follows the full upstream path to each anatomical tip.
   A tracing without a soma starts at the root. For a type-1 soma, start at the
@@ -50,7 +53,8 @@ compartment selection and section breaks at type transitions.
 
 ## Initial verification
 
-The package ran on all 136 files using 10 µm radial steps. An independent
+These checks predate the soma zone, so their fork counts include forks near the
+root. The package ran on all 136 files using 10 µm radial steps. An independent
 NumPy quadratic-intersection calculation matched all 9,248 Sholl counts and
 all 9,248 shell lengths (maximum absolute shell difference 2.7e-12 µm).
 None of the cohort's tested radii passed through a vertex within the boundary
@@ -62,7 +66,7 @@ were 0.000476 µm for terminal lengths, 0.000061 rad for local angles, and
 0.000048 rad for remote angles. Run the package's Rolemage verifier for
 the audited counts, shell length conservation and direct upstream path checks.
 
-## Tables and future viewer
+## Tables and viewer
 
 Each analysis produces a named, versioned, rectangular scalar table with
 stable row and cell IDs. Each column declares storage type, nullability,
@@ -82,8 +86,7 @@ at a selected radius or show the profiles against radius.
 ## Later NeuroM coverage
 
 Inventory each metric's formula, units, output grain, options, and reference
-version before extending the API. Next families include counts, branch and
-Strahler order, partition asymmetry, path and radial distances, section
-lengths and tortuosity, trunk and meander angles, radius and taper, area and
-volume, extent and projected shape, and profile summaries. Keep higher-level
+version before extending the API. Next families include Strahler order, partition asymmetry, path and radial distances, section
+lengths and tortuosity, trunk and meander angles, radius and taper, neurite area
+and volume, and profile summaries. Keep higher-level
 cohort statistics separate from per-tracing measurements.

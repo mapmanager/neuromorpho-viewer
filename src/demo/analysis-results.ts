@@ -27,12 +27,14 @@ type TablePlots = {
 };
 
 /** Catalog columns offered as one-value filters above the plots. */
-const filterColumns = ["species", "Ch+/Ch-"] as const;
+const filterColumns = ["species", "Ch+/Ch-", "folder"] as const;
+/** Group column in the plots below. Files without a species are grouped by folder instead. */
+const GROUP = "species";
 
 const boxBySpecies = (yColumn: string): PlotOverrides =>
-  ({ plotType: "box", yColumn, groupColumn: "species", colorColumn: "species", swarmGroupOffset: 0 });
+  ({ plotType: "box", yColumn, groupColumn: GROUP, colorColumn: GROUP, swarmGroupOffset: 0 });
 const scatterBySpecies = (xColumn: string, yColumn: string): PlotOverrides =>
-  ({ plotType: "scatter", xColumn, yColumn, colorColumn: "species" });
+  ({ plotType: "scatter", xColumn, yColumn, colorColumn: GROUP });
 
 /** How each table opens. */
 const tablePlots: Record<TableId, TablePlots> = {
@@ -156,6 +158,10 @@ export function mountAnalysisResults(container: HTMLElement, link: SelectionLink
       const { presets, averageBy } = tablePlots[tableId];
       const pooled = averageBy !== undefined && run.scope === "cohort";
       const preFilters = openingFilter(run);
+      const groupBy = run.cells.some(cell => cell.metadata.species !== null) ? GROUP : "folder";
+      const regroup = ({ groupColumn, colorColumn, ...settings }: PlotOverrides): PlotOverrides => ({
+        ...settings, ...(groupColumn && { groupColumn: groupBy }), ...(colorColumn && { colorColumn: groupBy }),
+      });
       const plot = document.createElement("nice-pool") as NicePoolElement;
       plot.setShowPresetEditing(false);
       plot.setControlsCollapsed(true);
@@ -166,7 +172,7 @@ export function mountAnalysisResults(container: HTMLElement, link: SelectionLink
       const schema = table.columns.map(
         ({ name, type, axis_label, category, categorical }) => ({ name, type, axis_label, category, categorical }),
       );
-      for (const name of ["neuron_id", "neuron_name", "species", "strain", "Ch+/Ch-"] as const) {
+      for (const name of ["neuron_id", "neuron_name", "species", "strain", "Ch+/Ch-", "folder"] as const) {
         schema.push({
           name, type: name === "neuron_id" ? "number" : "string", axis_label: name,
           category: "Catalog", categorical: true,
@@ -184,7 +190,7 @@ export function mountAnalysisResults(container: HTMLElement, link: SelectionLink
         state: {
           layout,
           activePlotIndex: 0,
-          plots: plots.map(settings => ({ ...settings, preFilters, dataLevel: pooled ? "aggregate" : "source" })),
+          plots: plots.map(settings => ({ ...regroup(settings), preFilters, dataLevel: pooled ? "aggregate" : "source" })),
         },
       })), presets[0].name);
       plotted = { plot, neuronByRow: new Map(run.cells.flatMap(cell =>

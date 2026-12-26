@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { analyzeCells, checkCells, type CellInput } from "./analysis-run.ts";
 
 const cell = (neuron_id: number, text: string): CellInput => ({
-  metadata: { neuron_id, neuron_name: `n${neuron_id}`, species: "mouse", strain: null, "Ch+/Ch-": null }, text,
+  metadata: { neuron_id, neuron_name: `n${neuron_id}`, species: "mouse", strain: null, "Ch+/Ch-": null, folder: null }, text,
 });
 const short = cell(1, "1 6 0 0 0 1 -1\n2 6 15 0 0 1 1");
 const long = cell(2, "1 6 0 0 0 1 -1\n2 6 35 0 0 1 1");

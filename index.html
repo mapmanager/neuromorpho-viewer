@@ -3,7 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>NeuroMorpho SWC Viewer</title>
+    <title>Neuron Morphology Viewer: 3D SWC, Sholl and Convex Hull Analysis</title>
+    <meta name="description" content="View neuron reconstructions (SWC files) in 3D in your browser. Load every cell of a paper from NeuroMorpho.Org by PMID, or open your own SWC files. Measure Sholl profiles, branching and convex hulls, and plot groups of cells." />
+    <link rel="canonical" href="https://mapmanager.github.io/neuromorpho-viewer/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Neuron Morphology Viewer: 3D SWC, Sholl and Convex Hull Analysis" />
+    <meta property="og:description" content="View neuron reconstructions (SWC files) in 3D in your browser. Load every cell of a paper from NeuroMorpho.Org by PMID, or open your own SWC files. Measure Sholl profiles, branching and convex hulls, and plot groups of cells." />
+    <meta property="og:url" content="https://mapmanager.github.io/neuromorpho-viewer/" />
     <style>
       html {
         color-scheme: dark;
@@ -84,7 +90,9 @@
       #pmid { flex: 0 1 6.5rem; width: 6.5rem; }
       #pmid-label { display: inline; }
       #app-banner #pmid,
-      #fetch-pmid {
+      #fetch-pmid,
+      #open-swc,
+      #open-folder {
         font-size: 0.8rem;
         padding: 0.2rem 0.4rem;
       }
@@ -235,6 +243,8 @@
         background: var(--bg-elevated);
         overflow-wrap: anywhere;
       }
+      .side-panel h3 { font-size: 0.8rem; margin: 0.9rem 0 0.3rem; }
+      .side-panel ul { padding-left: 1.2rem; }
       .side-panel h2 {
         font-size: 0.9rem;
         margin: 0 0 0.65rem;
@@ -546,14 +556,15 @@
   </head>
   <body>
     <header id="app-banner">
-      <h1>SWC viewer</h1>
+      <h1>Neuron Morphology Viewer</h1>
       <div class="row">
         <label id="pmid-label" for="pmid">PMID</label>
         <input id="pmid" type="text" value="39576005" inputmode="numeric" />
         <button id="fetch-pmid" type="button">Fetch</button>
-        <!-- Local file open (restore later with #file handler in src/demo/main.ts):
-        <input id="file" type="file" accept=".swc,.CNG.swc,text/plain" aria-label="Open SWC file" />
-        -->
+        <button id="open-swc" type="button" title="Open one SWC file from this computer">Open SWC</button>
+        <button id="open-folder" type="button" title="Open a folder of SWC files, including its subfolders">Open folder</button>
+        <input id="file" type="file" accept=".swc,text/plain" aria-label="SWC file" hidden />
+        <input id="folder" type="file" webkitdirectory aria-label="Folder of SWC files" hidden />
       </div>
       <div id="app-banner-actions">
         <label id="theme-toggle-label" title="Toggle light / dark theme">
@@ -647,7 +658,7 @@
           <label>Source
             <select id="analysis-source">
               <option value="selected">Selected SWC</option>
-              <option value="cohort">Full PMID cohort</option>
+              <option value="cohort">Full cohort</option>
             </select>
           </label>
           <div class="analysis-actions">
@@ -666,8 +677,39 @@
         </section>
         <section id="info-panel" hidden>
           <h2>Info</h2>
-          <p>Browse and visualize neuronal reconstructions in SWC format.</p>
-          <a href="mailto:robert.cudmore@gmail.com">robert.cudmore@gmail.com</a>
+          <p>
+            This free website lets you look at, measure and compare neuron
+            reconstructions without installing anything. It has no accounts and no server of
+            its own. Everything runs in your browser.
+          </p>
+          <h3>Start</h3>
+          <ul>
+            <li><strong>Fetch</strong> lists every cell of a paper on NeuroMorpho.Org, by its PMID.</li>
+            <li><strong>Open SWC</strong> or <strong>Open folder</strong> uses SWC files from your
+              computer. They are never uploaded.</li>
+          </ul>
+          <h3>Measure and plot</h3>
+          <p><strong>Run all analyses</strong> in the Analysis panel measures:</p>
+          <ul>
+            <li>Sholl crossings and cable length by distance from the soma</li>
+            <li>primary processes, branch points and process order</li>
+            <li>convex hull volume, area and sphericity</li>
+            <li>path length to each tip and angles at each fork</li>
+          </ul>
+          <p>Click a point in a plot to see that cell in 3D. Runs from a PMID can be saved in
+            this browser.</p>
+          <h3>About</h3>
+          <p>
+            Made by Robert H. Cudmore. See more projects at
+            <a href="https://mapmanager.net" target="_blank" rel="noopener noreferrer">mapmanager.net</a>.
+            Questions and suggestions:
+            <a href="mailto:robert.cudmore@gmail.com">robert.cudmore@gmail.com</a>
+          </p>
+          <p>
+            Cells come from
+            <a href="https://neuromorpho.org/" target="_blank" rel="noopener noreferrer">NeuroMorpho.Org</a>.
+            Please cite it and the original papers when you use them.
+          </p>
         </section>
       </aside>
       <div id="sidebar-divider" class="pane-divider" role="separator" tabindex="0" hidden
