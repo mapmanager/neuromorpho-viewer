@@ -36,7 +36,7 @@ every measurement and how it is made.
 
 | Table | One row per | Measures |
 |---|---|---|
-| Per cell | Cell | Primary processes, branch points, first- and second-order processes, tips, cable length, convex hull volume, area and sphericity, projected area, maximum diameter, extents, cable density |
+| Per cell | Cell | Primary processes, branch points, first- and second-order processes, tips, cable length, 2D hull area, 3D hull volume, surface area and sphericity, maximum diameter, extents, cable density |
 | Sholl | Cell and radius | Exact 3D crossings of spheres around the soma |
 | Radial cable | Cell and shell | Cable length between successive spheres |
 | Tips | Tip | Path length to the soma |
