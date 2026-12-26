@@ -90,3 +90,21 @@ version before extending the API. Next families include Strahler order, partitio
 lengths and tortuosity, trunk and meander angles, radius and taper, neurite area
 and volume, and profile summaries. Keep higher-level
 cohort statistics separate from per-tracing measurements.
+
+## Reference tools
+
+- NeuroM 3.2.11 brackets each Sholl radius between a segment's endpoint
+  distances. It misses a segment that starts and ends outside a sphere but dips
+  inside, and can count edges separately at a node lying on the sphere.
+- NAVis's Sholl counts opposite-side endpoint pairs, and its shell cable is
+  approximate. CATMAID's `Arbor.js` also misses double crossings in one segment.
+
+## Open work
+
+- Compare species with a mean Sholl curve each. NicePool averages by one column.
+- Compare cells at one radius, using the radius as a NicePool filter.
+- Average tips and forks per cell before comparing groups.
+- Add a log axis to NicePool. Hull volumes span several orders of magnitude.
+- Extend the Python comparison to the other four tables.
+- Reproduce the [reference paper's](https://pmc.ncbi.nlm.nih.gov/articles/PMC11583843/)
+  Sholl curve, after matching its cells, origin and tracing extent.

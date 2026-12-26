@@ -3,6 +3,9 @@
 View neuron reconstructions (SWC files) in 3D in your browser, measure them, and
 plot groups of cells. Nothing to install.
 
+The [documentation](https://mapmanager.github.io/neuromorpho-viewer/docs/) explains
+every measurement and how it is made.
+
 **[Open the viewer](https://mapmanager.github.io/neuromorpho-viewer/)** and either:
 
 - **Load a paper.** Enter its journal PMID, for example `39576005`, and press
@@ -43,21 +46,12 @@ The viewer does not run statistical tests.
 
 ## Similar software
 
-A short survey, not a complete list. None of these projects is affiliated with
-this one.
-
-| Project | Runs in | What it offers |
-|---|---|---|
-| **L-Measure** | Desktop (its web version is a Java applet, which current browsers do not run) | Many morphology measurements for single cells and groups, from the group behind NeuroMorpho.Org. [Paper](https://pmc.ncbi.nlm.nih.gov/articles/PMC4340709/) · [NITRC](https://www.nitrc.org/projects/lmeasure) |
-| **HBP Neuron Morphology Viewer** | Browser | Views, edits and converts SWC and Neurolucida files. [Site](https://neuroinformatics.nl/HBP/morphology-viewer/) · [Abstract](https://www.frontiersin.org/10.3389/conf.fninf.2016.20.00079/event_abstract) |
-| **NeuroMorph** (Neurodesk) | Browser | Checks SWC files and folders, and measures morphology and Sholl. [Site](https://microscopyapps.sciget.org/neuromorph/) · [GitHub](https://github.com/neurodesk/webapps/tree/main/apps/neuromorph) |
-| **Neuron SWC Editor** | Browser | Views and edits SWC files in 2D and 3D, with NeuroMorpho search. [Site](https://deangeckt.github.io/swc_editor/) · [GitHub](https://github.com/deangeckt/swc_editor) |
-| **SNT** (Fiji) | Desktop | Traces neurons from images and measures them, including Sholl. [Site](https://imagej.net/plugins/snt/) |
-| **neuTube** | Desktop | Reconstructs neurons from fluorescence volumes and edits SWC files. [Site](https://www.neutracing.com/) · [Paper](https://pmc.ncbi.nlm.nih.gov/articles/PMC4586918/) |
-| **NeuroM** | Python | Library of morphology measurements. Reference for several definitions used here. [GitHub](https://github.com/openbraininstitute/NeuroM) |
+See [Similar software](docs/similar-software.md) for a short survey, including
+L-Measure, the HBP Neuron Morphology Viewer, NeuroMorph, SNT and NeuroM.
 
 This project's focus is going from a paper's PMID, or a folder of files, to a
-gallery, measurements and linked group plots in one page. It does not trace or edit neurons.
+gallery, measurements and linked group plots in one page. It does not trace or
+edit neurons.
 
 ## Cite
 
@@ -68,52 +62,17 @@ Made by Robert H. Cudmore. More projects: [mapmanager.net](https://mapmanager.ne
 
 License: [GNU GPL v3](LICENSE).
 
-## SWC file format
-
-Source of truth for `.swc` / `.CNG.swc` layout and compartment type codes:
-
-**[SWC specification](https://swc-specification.readthedocs.io/en/latest/index.html)**
-
-(NeuroMorpho.org follows this standardized SWC convention. Our parser in
-`src/swc-viewer/parseSwc.ts` implements that 7-column point matrix.)
-
-**Note:** The live site requests data directly from `neuromorpho.org`. Local
-`npm run dev` sends the same requests through a Vite proxy.
-
-`SwcViewer` (`src/swc-viewer/`) is framework-agnostic. NeuroMorpho helpers live in
-`src/neuromorpho/`. Agent and edit rules are in [`AGENTS.md`](AGENTS.md).
-
-## Local run
-
-### Viewer (Node)
+## Development
 
 ```zsh
-cd /path/to/cs_project/neuromorpho-viewer
-npm install
+npm ci
 npm test
 npm run dev
 ```
 
-Plots need the NicePool element, built once in the sibling
-`mapmanager-web-components` checkout:
-
-```zsh
-cd /path/to/cs_project/mapmanager-web-components
-npm ci
-npm run build:element --workspace @mapmanager/nicepool
-```
-
-Restart `npm run dev` afterwards. Set `NICEPOOL_ROOT` to use another checkout.
-
-### Optional: batch-fetch SWCs (Python / uv)
-
-```zsh
-cd /path/to/cs_project/neuromorpho-viewer
-uv sync --python 3.13
-uv run python fetch_neuromorpho.py
-```
-
-Output lands in `nmo_<pmid>/` (gitignored).
+See [Development](docs/development.md) for plots, docs, Python tools and
+publishing, and [SWC file format](docs/swc-format.md) for the files the viewer
+reads. Agent and edit rules are in [`AGENTS.md`](AGENTS.md).
 
 ## Notes
 
@@ -128,8 +87,3 @@ Output lands in `nmo_<pmid>/` (gitignored).
 - **Paper**: *Comparative physiology and morphology of BLA-projecting NBM/SI cholinergic neurons in mouse and macaque*
 - **Journal PMID**: `39576005` — NeuroMorpho lookup key (**136** cells, archive `Rolemage`)
 - **Ephys**: DANDI:001261 (NWB). Morphology↔NWB name mapping is deferred.
-
-## Deploy
-
-Pushes to `main` run `.github/workflows/pages.yml` (test, `vite build` with
-`VITE_BASE=/neuromorpho-viewer/`, deploy to GitHub Pages).

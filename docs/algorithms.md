@@ -1,0 +1,167 @@
+# Algorithms
+
+How each measurement is made. Every section starts with the idea in plain
+language, followed by the details for anyone who needs to reproduce or compare
+results.
+
+All analyses treat a cell as a skeleton: straight lines joining the points in the
+SWC file. They measure positions and lengths in 3D. Branch thickness is not used.
+
+## Settings
+
+| Setting | Default | Used for |
+|---|---|---|
+| Soma zone | 5 µm | Finding where the soma ends in files that do not mark it. Affects branching and angles. |
+| Radial step | 10 µm | Spacing of the spheres in Sholl and Radial cable. |
+
+Both are under **Settings** in the Analysis panel, and are saved with each run.
+
+## The soma
+
+**The idea.** Most measurements need to know where the cell body is. Some files
+mark it and many do not, so the viewer applies one set of rules to every cell.
+
+**If the file marks a soma** (points of SWC type 1), those points are always used:
+
+- The soma's center is their average position.
+- Branches start at the first point attached to the soma.
+- The line joining the soma to a branch is not real cable, so it is left out of
+  every length and of Sholl crossings.
+
+**If the file does not mark a soma:**
+
+- The first point of the tracing is taken as the soma's center.
+- Points connected to it within the **soma zone** are treated as part of the soma.
+  Forks there are not counted as branch points and get no angle. This avoids
+  counting the places where branches meet at the cell body as real forks.
+- Cable inside the zone is still real tracing, so it is kept in every length and
+  in Sholl.
+- Setting the zone to 0 turns it off. The first point then counts as ordinary
+  tracing.
+
+## Branching
+
+**The idea.** Count how many branches leave the cell body, and how often they
+split. More forks mean a more complex cell.
+
+**Details.**
+
+- A **primary process** is a branch that leaves the soma.
+- Each fork adds one **order**. The branches made by a primary process's first
+  fork are first-order, and those made by the next forks are second-order.
+- A fork into three or more branches is one branch point, but every branch it
+  makes is counted.
+- A **tip** is a point outside the soma with nothing after it.
+
+!!! note "Naming differs between papers"
+    Some papers call the branches leaving the soma first-order. Check the
+    definition before comparing numbers.
+
+## Size and convex hull
+
+**The idea.** Imagine shrink-wrapping the cell. The wrapping is its **convex
+hull**, and its volume estimates how much tissue the cell reaches into. A cell can
+have a lot of cable packed into a small hull, or a little cable spread across a
+large one.
+
+**Details.**
+
+- **Cable length** adds the length of every line between neighboring points.
+- The **hull** is the smallest convex shape holding every point of every branch,
+  plus the soma's center. Its volume and area are exact for that shape.
+- **Sphericity** is the surface area of a sphere with the hull's volume, divided
+  by the hull's own area.
+- **Projected XY area** is the area of the convex outline after ignoring Z.
+- **Maximum diameter** and the **X, Y and Z extents** use the same points as the
+  hull. The extents follow the file's own axes, so they depend on how the cell was
+  oriented.
+- **Soma to hull centroid** is the distance from the soma's center to the hull's
+  center of mass.
+- **Cable density** is cable length divided by hull volume.
+
+The hull is sensitive to single long branches. One stray branch can greatly
+increase its volume, so look at outliers in 3D.
+
+## Sholl analysis
+
+**The idea.** Draw larger and larger spheres around the soma and count how many
+branches cross each one. The result shows where a cell is most branched and how far
+it reaches.
+
+**Details.**
+
+- Spheres are centered on [the soma](#the-soma) and spaced by the **radial step**,
+  starting one step out. The last one lies just beyond the farthest cell in the
+  run, so all cells share the same radii.
+- Crossings are found exactly, by calculating where each line meets each sphere in
+  3D.
+- A branch that crosses, turns back and crosses again counts each time. A branch
+  that only touches a sphere without passing through is not counted.
+- When a point lies exactly on a sphere, it counts once if cable continues on both
+  sides.
+- For very large cells the step is widened, so there are never more than about
+  1,000 spheres.
+
+Classic Sholl analysis is often done on flat images with circles. Counts from
+flattened images can differ from these 3D counts.
+
+## Radial cable length
+
+**The idea.** Sholl counts crossings. This measures how much cable lies between
+one sphere and the next, which shows where most of the cell's length is.
+
+**Details.**
+
+- The shells use the same spheres as Sholl, plus one from the center out to the
+  first sphere.
+- A line that passes through several shells is cut exactly at each sphere, and each
+  piece is added to its own shell.
+- Adding all the shells for a cell gives its total cable length.
+
+## Tip path length
+
+**The idea.** How far does a signal travel along the branch between the soma and an
+ending? This follows the branch's path, so it is longer than the straight-line
+distance for a winding branch.
+
+**Details.**
+
+- Lengths are added along the path from the soma to each tip.
+- With a marked soma, the path starts at the first point of the branch, not at the
+  soma's center. Without one, it starts at the first point of the tracing.
+- Every ending in the file is measured, including any short stub inside the soma
+  zone. There can therefore be slightly more rows here than **Tips** in the Per
+  cell table.
+
+## Fork angles
+
+**The idea.** When a branch splits in two, how wide is the split? The local angle
+describes the split itself, and the remote angle describes where the two branches
+end up.
+
+**Details.**
+
+- The **local angle** is measured at the fork, between the first point along each
+  branch.
+- The **remote angle** is measured at the fork, between the last point of each
+  branch: its next fork, its tip, or where its SWC type changes.
+- Only forks into exactly two branches are measured. Forks inside the soma are
+  skipped.
+- Local angles depend on how closely points are spaced near the fork, so be careful
+  when comparing cells traced with different software.
+- An angle is empty if a branch has no length to give it a direction.
+
+## Averages and statistics
+
+The plots can show means and spread, but the viewer does not run statistical tests.
+See the note about [independent rows](analysis-tables.md#analysis-tables) before
+testing tip or angle data elsewhere.
+
+## Checking the results
+
+The analysis code has automated tests on small cells with known answers. The Per
+cell table has also been [recalculated in Python](development.md#compare-with-python)
+for 136 neurons and 17 microglia, and the columns compared agreed.
+
+The code is open source, with notes for developers in the
+[analysis package](https://github.com/mapmanager/neuromorpho-viewer/tree/main/packages/morphology-analysis).

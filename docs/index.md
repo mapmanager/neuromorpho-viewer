@@ -1,0 +1,96 @@
+# Neuron Morphology Viewer
+
+Look at, measure and compare neuron reconstructions in your web browser. There is
+nothing to install and no account to create.
+
+[Open the viewer](https://mapmanager.github.io/neuromorpho-viewer/){ .md-button .md-button--primary }
+
+[![The viewer with a gallery of neurons and linked box plots](images/overview.jpg){ width="420" }](images/overview.jpg)
+
+## Who it is for
+
+Anyone who works with traced neurons or glia and wants answers without writing
+code. For example:
+
+- You read a paper and want to see its cells in 3D.
+- You want to know whether two groups of cells differ in size or branching.
+- You have a folder of your own tracings and want to check and measure them.
+
+Tracings are read from [SWC files](swc-format.md), the common format for neuron
+reconstructions. An SWC file lists points along each branch, with a position, a
+radius and the point it connects to.
+
+## Get started
+
+### Cells from a paper
+
+1. Find the paper's **PMID**, the number in its PubMed address.
+2. Type it in the box at the top and press **Fetch**. Try `39576005`.
+3. Click a row to see that cell in 3D, or press **Load gallery** to see them all.
+
+This works for papers whose cells are in
+[NeuroMorpho.Org](https://neuromorpho.org/), a public archive of neuron
+reconstructions.
+
+### Your own files
+
+Press **Open SWC** for one file, or **Open folder** for a folder and its
+subfolders. Your files are read in your browser and are never uploaded.
+
+!!! tip "Comparing groups"
+    Put each group in its own subfolder, such as `control` and `treated`. Plots
+    then group your cells by folder.
+
+### Measure and plot
+
+1. Open the **Analysis** panel and choose the selected cell or the full cohort.
+   A paper's full cohort needs its gallery loaded first.
+2. Press **Run all analyses**.
+3. Choose a table above the plots. Click a point to see that cell in 3D.
+
+![The Analysis panel with its two settings](images/analysis-panel.jpg)
+
+**Save** keeps a run from a paper in your browser, so you can reopen it later.
+Clearing your browser's data also deletes saved runs. Runs on your own files are
+not saved.
+
+## What you can measure
+
+| Question | Table |
+|---|---|
+| How big is the cell, and how much does it branch? | [Per cell](analysis-tables.md#per-cell) |
+| How do branches spread out from the soma? | [Sholl](analysis-tables.md#sholl) and [Radial cable](analysis-tables.md#radial-cable) |
+| How far is each ending from the soma? | [Tips](analysis-tables.md#tips) |
+| How wide do branches split? | [Angles](analysis-tables.md#angles) |
+
+[Analysis tables](analysis-tables.md) explains every measurement.
+[Algorithms](algorithms.md) explains how each one is calculated.
+
+## The gap it fills
+
+Good tools already exist for tracing neurons, editing SWC files and scripting
+measurements. Going from a published paper to a figure comparing its cells often
+still means downloading files, installing software and writing code.
+
+This site puts those steps in one page: find a paper's cells, look at them, check
+them, measure them, and compare groups in plots that stay linked to the 3D cells.
+
+It does not trace or edit neurons, and it does not run statistical tests. See
+[similar software](similar-software.md) for tools that trace, edit or script.
+
+## Check your files first
+
+SWC files vary in quality and in
+[how they describe the soma](swc-format.md#special-cases). **Check SWC files**
+in the Analysis panel lists anything unusual, such as a flat tracing or a branch
+that starts far from the soma. Files that cannot be read are skipped and listed.
+Warnings never change your data.
+
+## Cite and contact
+
+Please cite [NeuroMorpho.Org](https://neuromorpho.org/) and the original papers
+for any cells you use. To cite this software, use **Cite this repository** on its
+[GitHub page](https://github.com/mapmanager/neuromorpho-viewer).
+
+Made by Robert H. Cudmore. More projects are at
+[mapmanager.net](https://mapmanager.net).

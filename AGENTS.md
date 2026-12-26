@@ -22,7 +22,14 @@ Act as a **senior developer**:
 | `src/swc-viewer/` | Reusable Three.js SWC renderer (product library) |
 | `src/neuromorpho/` | NeuroMorpho.org HTTP helpers + catalog column config |
 | `src/demo/main.ts` | Demo shell: PMID fetch, table, wires API ↔ viewer |
+| `src/demo/analysis-run.ts` | Checks files and runs all analyses. No DOM access |
+| `src/demo/analysis.ts` | Analysis panel, settings, Run and Table lists |
+| `src/demo/analysis-results.ts` | NicePool adapter, starting plots, selection link |
+| `src/demo/local-swcs.ts` | Lists local SWC files as catalog entries |
+| `src/demo/saved-runs.ts` | Saved runs in IndexedDB. Loading never converts older runs |
+| `packages/morphology-analysis/` | Headless analysis. See its README and `docs/roadmap-morphology-analysis.md` |
 | `index.html` | Demo layout/CSS only |
+| `docs/`, `mkdocs.yml` | User docs (MkDocs). Update `docs/analysis-tables.md` when table columns change |
 | `fetch_neuromorpho.py` | Optional offline batch SWC fetch (Python) |
 
 Do not invent modules or cross-import NeuroMorpho types into `swc-viewer/`.
@@ -42,7 +49,7 @@ Do not invent modules or cross-import NeuroMorpho types into `swc-viewer/`.
 
 ## SWC format
 
-Canonical format docs:
+Our description and known special cases: `docs/swc-format.md`. Canonical format docs:
 https://swc-specification.readthedocs.io/en/latest/index.html
 
 Parser contract: `src/swc-viewer/parseSwc.ts` (7 columns: id, type, x, y, z,
