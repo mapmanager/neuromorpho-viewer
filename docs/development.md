@@ -69,6 +69,16 @@ The analysis has its own
 [README](https://github.com/mapmanager/neuromorpho-viewer/tree/main/packages/morphology-analysis)
 describing how to use it from other code.
 
+## Notes on NeuroMorpho.Org
+
+- Its website calls the paper filter `pmid`, but its API calls the field
+  `reference_pmid`.
+- Use the journal article's PMID, not the preprint's. For the example paper that is
+  `39576005`, not `39149491`.
+- The example paper's recordings are on DANDI as
+  [001261](https://dandiarchive.org/dandiset/001261). The viewer does not link them
+  to the cells.
+
 ## Compare with Python
 
 One small script checks the TypeScript results against an independent calculation in

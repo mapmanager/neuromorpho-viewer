@@ -114,9 +114,12 @@ Brain slices are thin, so branches are cut off at the surfaces and the tissue of
 shrinks in depth. The 3D hull then depends on how thick the slice was. The 2D hull
 ignores depth.
 
-The 2D hull always uses the file's X and Y axes. That suits a cell traced in a flat
-slice. If cells were rotated after tracing, their 2D areas are not comparable, while
-their 3D volumes are.
+The 2D hull always uses the file's X and Y axes. NeuroMorpho.Org rotates many of its
+files so that Z is the cell's shallowest direction. The 2D hull is then the cell seen
+from its widest side, which may not be exactly the plane of the slice.
+
+2D areas are only comparable between cells that are oriented the same way. 3D volumes
+do not depend on orientation.
 
 Published 2D hull areas may leave out the axon. To compare with one, choose
 **Dendrites** from the [Compartment list](analysis-tables.md#compartments).
