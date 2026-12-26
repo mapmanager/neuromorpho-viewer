@@ -207,8 +207,8 @@ useful even if the analysis panel ships later.
 
 ## Verification and local startup
 
-The viewer loads the NicePool Custom Element on demand for a single-SWC Sholl
-result. For local development, build the element in the sibling
+The viewer loads the NicePool Custom Element on demand for analysis
+results. For local development, build the element in the sibling
 `../mapmanager-web-components` checkout with
 `npm run build:element --workspace @mapmanager/nicepool`, then start or
 restart Vite in this repo. An alternate checkout can be selected with

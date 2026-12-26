@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  bifurcationAngles, parseSwc, radialCableLength, shollCrossings, terminalPathLengths,
+  bifurcationAngles, parseSwc, radialCableLength, resolveShollRadii, shollCrossings, terminalPathLengths,
   parameterSchemas, type AnalysisTable,
 } from "./index.ts";
 
@@ -23,6 +23,16 @@ test("defaults both radial grids to 10 µm steps beyond the selected cable exten
   shell.rows.forEach((row, index) => {
     assert.ok(Math.abs(Number(row.cable_length_um) - [10, 10, 0][index]) < 1e-12);
   });
+});
+
+test("one cohort grid keeps a zero row for a shorter tracing at the same radius", () => {
+  const short = parseSwc("1 6 0 0 0 1 -1\n2 6 15 0 0 1 1");
+  const long = parseSwc("1 6 0 0 0 1 -1\n2 6 35 0 0 1 1");
+  const radiiUm = resolveShollRadii([short, long]);
+  assert.deepEqual(radiiUm, [10, 20, 30, 40]);
+  const tables = [short, long].map((tree, index) => shollCrossings(tree, String(index), { radiiUm }));
+  assert.deepEqual(tables.map(table => table.rows.map(row => row.crossing_count)), [[1, 0, 0, 0], [1, 1, 1, 0]]);
+  assert.deepEqual(resolveShollRadii([short, long], { radiiUm: [11, 45] }), [11, 45]);
 });
 
 function checkContract(result: AnalysisTable) {

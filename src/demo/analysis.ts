@@ -1,14 +1,19 @@
-/** Demo forms and per-cell result previews for the headless morphology engine. */
+/** Demo analysis forms and named NicePool results for the current PMID. */
 import {
-  bifurcationAngles, parameterSchemas, parseSwc, radialCableLength, shollCrossings, terminalPathLengths,
-  type AnalysisTable, type ParameterSchema, type Point, type TableId,
+  bifurcationAngles, parameterSchemas, parseSwc, radialCableLength, resolveShollRadii,
+  shollCrossings, terminalPathLengths,
+  type AnalysisTable, type Morphology, type ParameterSchema, type Point, type ShollOptions, type TableId,
 } from "../../packages/morphology-analysis/src/index.ts";
-import { mountShollPlot } from "./sholl-plot.ts";
+import { mountAnalysisResults } from "./analysis-results.ts";
 
 type Scope = "selected" | "cohort";
 type CellInput = { id: number; name: string; text: string };
 type Source = { pmid: string; cells: CellInput[] } | { reason: string };
-type Run = { label: string; cells: { id: number; name: string; table: AnalysisTable }[] };
+type Run = { label: string; scope: Scope; cells: { name: string; table: AnalysisTable }[] };
+type AnalysisPlan = {
+  analyze: (morphology: Morphology, cellId: string) => AnalysisTable;
+  prepareCohort?: (trees: readonly Morphology[]) => void;
+};
 
 const analysisLabels: Record<TableId, string> = {
   sholl_crossings: "Sholl crossings",
@@ -42,7 +47,7 @@ function parameterInput(schema: ParameterSchema): HTMLLabelElement {
   return label;
 }
 
-function readAnalysis(id: TableId, form: HTMLFormElement) {
+function readAnalysis(id: TableId, form: HTMLFormElement): AnalysisPlan {
   const input = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
   const numbers = (name: string) => {
     const value = input(name).value.trim();
@@ -61,20 +66,25 @@ function readAnalysis(id: TableId, form: HTMLFormElement) {
   // Capture all parameter values before a batch starts.
   switch (id) {
     case "sholl_crossings": {
-      const options = { ...radial(), radiiUm: input("radiiUm").value.trim() ? numbers("radiiUm") : null };
-      return (cell: CellInput) => shollCrossings(parseSwc(cell.text), String(cell.id), options);
+      const options: ShollOptions = { ...radial(), radiiUm: input("radiiUm").value.trim() ? numbers("radiiUm") : null };
+      return {
+        analyze: (tree, cellId) => shollCrossings(tree, cellId, options),
+        prepareCohort: options.radiiUm === null
+          ? trees => { options.radiiUm = resolveShollRadii(trees, options); }
+          : undefined,
+      };
     }
     case "radial_cable_length": {
       const options = { ...radial(), shellEdgesUm: input("shellEdgesUm").value.trim() ? numbers("shellEdgesUm") : null };
-      return (cell: CellInput) => radialCableLength(parseSwc(cell.text), String(cell.id), options);
+      return { analyze: (tree, cellId) => radialCableLength(tree, cellId, options) };
     }
     case "terminal_path_lengths": {
       const options = { compartmentCode: code() };
-      return (cell: CellInput) => terminalPathLengths(parseSwc(cell.text), String(cell.id), options);
+      return { analyze: (tree, cellId) => terminalPathLengths(tree, cellId, options) };
     }
     case "bifurcation_angles": {
       const options = { includeRootFork: input("includeRootFork").checked };
-      return (cell: CellInput) => bifurcationAngles(parseSwc(cell.text), String(cell.id), options);
+      return { analyze: (tree, cellId) => bifurcationAngles(tree, cellId, options) };
     }
   }
 }
@@ -83,7 +93,7 @@ function option(value: string, label: string): HTMLOptionElement {
   return new Option(label, value);
 }
 
-/** Mount the Analysis forms and show completed, unpooled engine tables for the current PMID. */
+/** Mount the Analysis forms and present completed runs for the current PMID. */
 export function mountAnalysis(
   sourceFor: (scope: Scope) => Source,
   currentPmid: () => string | null,
@@ -96,11 +106,8 @@ export function mountAnalysis(
   const empty = get("analysis-empty");
   const resultPanel = get("analysis-results");
   const result = get<HTMLSelectElement>("analysis-result");
-  const cellSelector = get<HTMLSelectElement>("analysis-cell");
   const summary = get("analysis-result-summary");
-  const parameters = get("analysis-parameters");
-  const tableContainer = get("analysis-table-scroll");
-  const showShollPlot = mountShollPlot(get("sholl-plot"));
+  const showResult = mountAnalysisResults(get("nicepool-result"));
   const runsByPmid = new Map<string, Map<string, Run>>();
   const buttons: HTMLButtonElement[] = [];
   let running = false;
@@ -109,42 +116,20 @@ export function mountAnalysis(
   const selectedRun = () => runs()?.get(result.value);
   const currentScope = () => scope.value === "cohort" ? "cohort" : "selected";
 
-  function renderCell(): void {
-    const run = selectedRun();
-    const cell = run?.cells.find(item => String(item.id) === cellSelector.value);
-    if (!run || !cell) {
-      showShollPlot(null);
-      return;
-    }
-    const { table } = cell;
-    showShollPlot(run.cells.length === 1 && table.table_id === "sholl_crossings" ? table : null);
-    const columns = table.columns.filter(column => column.show_in_gui && column.name !== "cell_id");
-    const limit = 25;
-    summary.textContent = `${run.cells.length} SWC(s) · ${table.rows.length} rows for this SWC · ${table.row_grain}`
-      + (table.rows.length > limit ? ` · showing first ${limit}` : "")
-      + (table.diagnostics.length ? ` · ${table.diagnostics.length} diagnostics` : "");
-    parameters.textContent = JSON.stringify(table.parameters, null, 2);
-    const grid = document.createElement("table");
-    const head = grid.createTHead().insertRow();
-    for (const column of columns) {
-      const th = document.createElement("th");
-      th.scope = "col";
-      th.textContent = column.axis_label;
-      th.title = column.description;
-      head.append(th);
-    }
-    const body = grid.createTBody();
-    for (const row of table.rows.slice(0, limit)) {
-      const tr = body.insertRow();
-      for (const column of columns) tr.insertCell().textContent = String(row[column.name] ?? "—");
-    }
-    tableContainer.replaceChildren(grid);
-  }
-
   function renderRun(): void {
     const run = selectedRun();
-    cellSelector.replaceChildren(...(run?.cells.map(cell => option(String(cell.id), cell.name)) ?? []));
-    renderCell();
+    if (!run) {
+      showResult(null);
+      return;
+    }
+    const { table } = run.cells[0];
+    const isSholl = table.table_id === "sholl_crossings";
+    const pooled = isSholl && run.scope === "cohort";
+    const rows = run.cells.reduce((total, cell) => total + cell.table.rows.length, 0);
+    summary.textContent = pooled
+      ? `${run.cells.length} archived tracings per radius · ${table.rows.length} radii · ${rows} source rows`
+      : `${run.cells.length} SWC(s) · ${rows} rows · ${table.row_grain}`;
+    showResult(run);
   }
 
   function renderResults(activeKey = ""): void {
@@ -173,25 +158,40 @@ export function mountAnalysis(
     refresh();
     const cells: Run["cells"] = [];
     try {
-      const analyze = readAnalysis(id, form);
+      const plan = readAnalysis(id, form);
       let lastYield = performance.now();
-      for (const cell of source.cells) {
+      const pause = async () => {
+        await new Promise<void>(resolve => setTimeout(resolve, 0));
+        lastYield = performance.now();
+        return currentPmid() === source.pmid;
+      };
+      const prepare = selectedScope === "cohort" ? plan.prepareCohort : undefined;
+      const trees: Morphology[] = [];
+      if (prepare) {
+        for (const cell of source.cells) {
+          status.textContent = `Reading SWC ${trees.length + 1} of ${source.cells.length} for the shared radius grid…`;
+          try {
+            trees.push(parseSwc(cell.text));
+          } catch (error) {
+            throw new Error(`${cell.name}: ${error instanceof Error ? error.message : String(error)}`);
+          }
+          if (performance.now() - lastYield >= 12 && !(await pause())) return;
+        }
+        prepare(trees);
+      }
+      for (const [index, cell] of source.cells.entries()) {
         status.textContent = `Analyzing ${cells.length + 1} of ${source.cells.length} SWCs…`;
         try {
-          cells.push({ id: cell.id, name: cell.name, table: analyze(cell) });
+          cells.push({ name: cell.name, table: plan.analyze(trees[index] ?? parseSwc(cell.text), String(cell.id)) });
         } catch (error) {
           throw new Error(`${cell.name}: ${error instanceof Error ? error.message : String(error)}`);
         }
-        if (performance.now() - lastYield >= 12 && cells.length < source.cells.length) {
-          await new Promise<void>(resolve => setTimeout(resolve, 0));
-          if (currentPmid() !== source.pmid) return;
-          lastYield = performance.now();
-        }
+        if (performance.now() - lastYield >= 12 && cells.length < source.cells.length && !(await pause())) return;
       }
       const available = runsByPmid.get(source.pmid) ?? new Map<string, Run>();
-      const key = `${id}:${selectedScope === "cohort" ? "cohort" : cells[0].id}`;
+      const key = `${id}:${selectedScope === "cohort" ? "cohort" : source.cells[0].id}`;
       const label = `${analysisLabels[id]} · ${selectedScope === "cohort" ? "Full cohort" : cells[0].name}`;
-      available.set(key, { cells, label });
+      available.set(key, { cells, label, scope: selectedScope });
       runsByPmid.set(source.pmid, available);
       renderResults(key);
       revealResults();
@@ -225,7 +225,6 @@ export function mountAnalysis(
   }
   scope.addEventListener("change", refresh);
   result.addEventListener("change", renderRun);
-  cellSelector.addEventListener("change", renderCell);
   let previousPmid: string | null = null;
   return {
     refresh() {

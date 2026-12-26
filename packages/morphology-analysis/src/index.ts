@@ -29,16 +29,36 @@ function radialInput(morphology: Morphology, options: RadialOptions) {
   return { segments, code, center, centerSource: options.centerUm ? "explicit" : "swc_root" };
 }
 
-// End beyond the farthest included endpoint and bound the grid size for extreme extents.
-function defaultRadialGrid(segments: ReturnType<typeof radialInput>["segments"]): number[] {
+function radialExtent(segments: ReturnType<typeof radialInput>["segments"]): number {
   let extent = 0;
   for (const { start, end } of segments) extent = Math.max(extent, norm(start), norm(end));
+  return extent;
+}
+
+// End beyond the farthest included endpoint and bound the grid size for extreme extents.
+function defaultRadialGrid(extent: number): number[] {
   const step = Math.max(10, Math.ceil(extent / 10_000) * 10);
   const count = Math.floor(extent / step) + 1;
   if (!Number.isFinite(step) || !Number.isFinite(count * step)) {
     throw new RangeError("Cable extent is too large to generate an automatic radial grid.");
   }
   return Array.from({ length: count }, (_, index) => (index + 1) * step);
+}
+
+/**
+ * Resolve a common Sholl grid for a cohort before measuring any crossings.
+ * An explicit grid is retained. Otherwise the grid spans the farthest selected
+ * cable endpoint across all morphologies, using the same center rule for each.
+ * @throws If options violate the Sholl parameter schema.
+ */
+export function resolveShollRadii(morphologies: Iterable<Morphology>, options: ShollOptions = {}): number[] {
+  validateOptions("sholl_crossings", options);
+  if (options.radiiUm) return [...options.radiiUm];
+  let extent = 0;
+  for (const morphology of morphologies) {
+    extent = Math.max(extent, radialExtent(radialInput(morphology, options).segments));
+  }
+  return defaultRadialGrid(extent);
 }
 
 /**
@@ -50,7 +70,7 @@ function defaultRadialGrid(segments: ReturnType<typeof radialInput>["segments"])
 export function shollCrossings(morphology: Morphology, cellId: string, options: ShollOptions = {}): AnalysisTable {
   validateOptions("sholl_crossings", options);
   const { segments, code, center, centerSource } = radialInput(morphology, options);
-  const radii = options.radiiUm ? [...options.radiiUm] : defaultRadialGrid(segments);
+  const radii = options.radiiUm ? [...options.radiiUm] : defaultRadialGrid(radialExtent(segments));
   const observations = radii.map(radius => {
     let count = 0;
     const sides = new Map<number, number>();
@@ -82,7 +102,7 @@ export function shollCrossings(morphology: Morphology, cellId: string, options: 
 export function radialCableLength(morphology: Morphology, cellId: string, options: ShellOptions = {}): AnalysisTable {
   validateOptions("radial_cable_length", options);
   const { segments, code, center, centerSource } = radialInput(morphology, options);
-  const bounds = options.shellEdgesUm ? [...options.shellEdgesUm] : [0, ...defaultRadialGrid(segments)];
+  const bounds = options.shellEdgesUm ? [...options.shellEdgesUm] : [0, ...defaultRadialGrid(radialExtent(segments))];
   const lengths = bounds.slice(1).map(() => 0);
   for (const segment of segments) {
     const cuts = bounds.flatMap(radius => interiorCrossings(segment, radius, 0));

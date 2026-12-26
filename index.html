@@ -222,10 +222,7 @@
       #analysis-source,
       #analysis-results select { width: 100%; }
       #analysis-forms .hint { font-size: 0.75rem; }
-      #analysis-table-scroll { overflow: auto; }
-      #sholl-plot nice-pool { display: block; height: 34rem; }
-      #analysis-table-scroll th,
-      #analysis-table-scroll td { white-space: nowrap; padding: 0.25rem 0.4rem; }
+      #nicepool-result nice-pool { display: block; height: 34rem; }
       #sidebar-divider { grid-column: 3; }
       #plots-divider { grid-column: 5; }
       #pooled-plots { grid-column: 6; }
@@ -699,17 +696,11 @@
         aria-label="Resize pooled plots" aria-orientation="vertical" aria-controls="pooled-plots"></div>
       <aside id="pooled-plots" class="side-panel" hidden>
         <h2>Pooled plots</h2>
-        <p id="analysis-empty">Run an analysis to view its result tables.</p>
+        <p id="analysis-empty">Run an analysis to see its results.</p>
         <div id="analysis-results" hidden>
           <label>Result <select id="analysis-result"></select></label>
-          <label>SWC <select id="analysis-cell"></select></label>
           <p id="analysis-result-summary"></p>
-          <div id="sholl-plot" hidden></div>
-          <details>
-            <summary>Effective parameters</summary>
-            <pre id="analysis-parameters"></pre>
-          </details>
-          <div id="analysis-table-scroll"></div>
+          <div id="nicepool-result" hidden></div>
         </div>
       </aside>
     </div>
