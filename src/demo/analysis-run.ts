@@ -1,7 +1,7 @@
 /** Check SWC files and run every analysis on them. No DOM access. */
 import {
-  bifurcationAngles, cellMorphology, checkSwc, parseSwc, radialCableLength, resolveRadialGrid, shollCrossings, terminalPathLengths,
-  type AnalysisTable, type Morphology, type SwcCheck, type TableId,
+  bifurcationAngles, cellMorphology, checkSwc, cohortCompartments, neuriteCodes, parseSwc, radialCableLength, resolveRadialGrid, shollCrossings, terminalPathLengths,
+  type AnalysisTable, type CompartmentCodes, type Morphology, type SwcCheck, type TableId,
 } from "../../packages/morphology-analysis/src/index.ts";
 import { cholinergicLabel, hasCholinergicLabels } from "../neuromorpho/cholinergic.ts";
 import type { NeuroMorphoNeuron } from "../neuromorpho/types.ts";
@@ -10,8 +10,14 @@ import type { NeuroMorphoNeuron } from "../neuromorpho/types.ts";
 export type AnalysisCellMetadata = {
   neuron_id: number;
   neuron_name: string;
+  /** Null for local files, which have a folder instead. */
+  archive: string | null;
   species: string | null;
   strain: string | null;
+  /** Region names from general to specific, joined as in the neuron table. */
+  brain_region: string | null;
+  /** Cell type names, joined as in the neuron table. */
+  cell_type: string | null;
   /** Only set for PMID 39576005. See src/neuromorpho/cholinergic.ts. */
   "Ch+/Ch-": string | null;
   /** Folder of a local file. Null for catalog cells. */
@@ -54,8 +60,11 @@ export function catalogCell(neuron: NeuroMorphoNeuron, text: string, pmid: strin
     metadata: {
       neuron_id: neuron.neuron_id,
       neuron_name: neuron.neuron_name,
+      archive: pmid === null ? null : neuron.archive,
       species: neuron.species?.trim() || null,
       strain: neuron.strain?.trim() || null,
+      brain_region: neuron.brain_region?.join(", ") || null,
+      cell_type: neuron.cell_type?.join(", ") || null,
       folder: pmid === null ? neuron.archive : null,
       "Ch+/Ch-": hasCholinergicLabels(pmid) ? cholinergicLabel(neuron) : null,
     },
@@ -104,8 +113,16 @@ export async function checkCells(inputs: readonly CellInput[], progress: Progres
   return read && { cells: read.cells.map(({ metadata, check }) => ({ metadata, check })), skipped: read.skipped };
 }
 
+/** Join one analysis of a cell, measured for several compartments. The rows name their compartment. */
+function joinTables(tables: readonly AnalysisTable[]): AnalysisTable {
+  const { compartmentCodes: _, ...parameters } = tables[0].parameters;
+  return { ...tables[0], parameters, rows: tables.flatMap(table => table.rows) };
+}
+
 /**
  * Run every analysis on the readable files, using one radial grid for all cells.
+ * Files with several neurite types are measured whole and by compartment. A cell gets no
+ * rows for a compartment it lacks, because the file cannot tell absent from not traced.
  * Returns null if cancelled.
  * @throws If no file is readable or an analysis fails, naming the cell.
  */
@@ -117,16 +134,20 @@ export async function analyzeCells(
   if (!read.cells.length) throw new Error(`No readable SWC files. ${read.skipped[0]?.reason ?? ""}`);
   const { somaZoneUm, radialStepUm } = settings;
   const radiiUm = resolveRadialGrid(read.cells.map(cell => cell.tree), { radialStepUm });
+  const compartments = cohortCompartments(read.cells.map(cell => cell.tree));
   const cells: AnalysisRun["cells"] = [];
   const finished = await visit(read.cells, "Analyzing SWC", progress, ({ metadata, check, tree }) => {
     const id = String(metadata.neuron_id);
+    const present = neuriteCodes(tree);
+    const measured = compartments.filter(codes => !codes || codes.some(code => present.includes(code)));
+    const measure = (analysis: (compartmentCodes: CompartmentCodes) => AnalysisTable) => joinTables(measured.map(analysis));
     try {
       cells.push({ metadata, check, tables: {
-        cell_morphology: cellMorphology(tree, id, { somaZoneUm }),
-        sholl_crossings: shollCrossings(tree, id, { radiiUm }),
-        radial_cable_length: radialCableLength(tree, id, { shellEdgesUm: [0, ...radiiUm] }),
-        terminal_path_lengths: terminalPathLengths(tree, id),
-        bifurcation_angles: bifurcationAngles(tree, id, { somaZoneUm }),
+        cell_morphology: measure(compartmentCodes => cellMorphology(tree, id, { somaZoneUm, compartmentCodes })),
+        sholl_crossings: measure(compartmentCodes => shollCrossings(tree, id, { radiiUm, compartmentCodes })),
+        radial_cable_length: measure(compartmentCodes => radialCableLength(tree, id, { shellEdgesUm: [0, ...radiiUm], compartmentCodes })),
+        terminal_path_lengths: measure(compartmentCodes => terminalPathLengths(tree, id, { compartmentCodes })),
+        bifurcation_angles: measure(compartmentCodes => bifurcationAngles(tree, id, { somaZoneUm, compartmentCodes })),
       } });
     } catch (error) {
       throw new Error(`${metadata.neuron_name}: ${errorMessage(error)}`);

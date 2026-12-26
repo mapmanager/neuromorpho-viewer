@@ -39,6 +39,26 @@ mark it and many do not, so the viewer applies one set of rules to every cell.
 - Setting the zone to 0 turns it off. The first point then counts as ordinary
   tracing.
 
+## Compartments
+
+**The idea.** A cell's axon and dendrites do different jobs, so they are often
+compared separately. When files label them, each part is measured on its own.
+
+**Details.**
+
+- A part is measured as if the other branches were not there, using the same rules
+  as the whole cell.
+- The soma's center is the same for every part.
+- A line between two points belongs to the part of the point farther from the soma.
+- An axon that leaves a dendrite counts as one primary process of the axon, and its
+  branch orders start there. The place where it leaves is a fork in **All**, but not
+  in the axon or the dendrite.
+- The hull of a part holds that part's points and the soma's center.
+- Tip path lengths always run back to the soma, through other parts if needed.
+
+Cable length, tips and Sholl crossings of the separate parts add up to **All**.
+Hull measurements do not, because hulls overlap.
+
 ## Branching
 
 **The idea.** Count how many branches leave the cell body, and how often they
@@ -67,20 +87,39 @@ large one.
 **Details.**
 
 - **Cable length** adds the length of every line between neighboring points.
-- The **hull** is the smallest convex shape holding every point of every branch,
+- The **3D hull** is the smallest convex shape holding every point of every branch,
   plus the soma's center. Its volume and area are exact for that shape.
+- The **2D hull** is the smallest convex outline around the same points after
+  dropping Z.
 - **Sphericity** is the surface area of a sphere with the hull's volume, divided
   by the hull's own area.
-- **Projected XY area** is the area of the convex outline after ignoring Z.
 - **Maximum diameter** and the **X, Y and Z extents** use the same points as the
   hull. The extents follow the file's own axes, so they depend on how the cell was
   oriented.
-- **Soma to hull centroid** is the distance from the soma's center to the hull's
+- **Soma to 3D hull centroid** is the distance from the soma's center to the 3D hull's
   center of mass.
-- **Cable density** is cable length divided by hull volume.
+- **Cable density** is cable length divided by 3D hull volume.
 
-The hull is sensitive to single long branches. One stray branch can greatly
-increase its volume, so look at outliers in 3D.
+Both hulls are sensitive to single long branches. One stray branch can greatly
+increase them, so look at outliers in 3D.
+
+### 2D or 3D hull
+
+| Your cells | Prefer |
+|---|---|
+| Filled in brain slices | 2D hull area |
+| Complete in all three dimensions, such as whole-brain imaging | 3D hull volume |
+
+Brain slices are thin, so branches are cut off at the surfaces and the tissue often
+shrinks in depth. The 3D hull then depends on how thick the slice was. The 2D hull
+ignores depth.
+
+The 2D hull always uses the file's X and Y axes. That suits a cell traced in a flat
+slice. If cells were rotated after tracing, their 2D areas are not comparable, while
+their 3D volumes are.
+
+Published 2D hull areas may leave out the axon. To compare with one, choose
+**Dendrites** from the [Compartment list](analysis-tables.md#compartments).
 
 ## Sholl analysis
 
@@ -161,7 +200,8 @@ testing tip or angle data elsewhere.
 
 The analysis code has automated tests on small cells with known answers. The Per
 cell table has also been [recalculated in Python](development.md#compare-with-python)
-for 136 neurons and 17 microglia, and the columns compared agreed.
+for 136 neurons and 17 microglia, and by compartment for 14 cortical neurons. The
+columns compared agreed.
 
 The code is open source, with notes for developers in the
 [analysis package](https://github.com/mapmanager/neuromorpho-viewer/tree/main/packages/morphology-analysis).

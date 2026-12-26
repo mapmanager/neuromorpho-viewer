@@ -12,7 +12,7 @@ import {
   neuronListLabel,
 } from "../neuromorpho/api.ts";
 import type { NeuroMorphoNeuron } from "../neuromorpho/types.ts";
-import { COMPARTMENT_LABELS, SwcGrid, SwcViewer } from "../swc-viewer/index.ts";
+import { COMPARTMENT_LABELS, SwcGrid, SwcViewer, type SwcDisplay } from "../swc-viewer/index.ts";
 import { mountAnalysis, type Collection } from "./analysis.ts";
 import { readLocalSwcs } from "./local-swcs.ts";
 import { catalogCell, errorMessage } from "./analysis-run.ts";
@@ -634,13 +634,12 @@ const galleryViewButton = requireEl<HTMLButtonElement>("#gallery-view");
 const galleryProgress = requireEl<HTMLProgressElement>("#gallery-progress");
 const viewPrompt = requireEl<HTMLElement>("#view-prompt");
 const promptGallery = requireEl<HTMLButtonElement>("#prompt-gallery");
-const resetGalleryView = requireEl<HTMLButtonElement>("#reset-gallery-view");
-const galleryDisplayControls = requireEl<HTMLElement>("#gallery-display-controls");
-const galleryLineWidth = requireEl<HTMLInputElement>("#gallery-line-width");
+const galleryOptions = requireEl<HTMLElement>("#gallery-options");
 const galleryScroll = requireEl<HTMLElement>("#gallery-scroll");
 const galleryHost = requireEl<HTMLDivElement>("#swc-gallery");
 type GalleryState = "queued" | "loading" | "loaded" | "failed";
-let galleryLineWidthPx = galleryLineWidth.valueAsNumber;
+/** Gallery options, kept when another collection is opened. */
+let galleryDisplay: Partial<SwcDisplay> = {};
 let galleryRun: AbortController | undefined;
 const galleryStates = new Map<number, GalleryState>();
 const gallerySwcs = new Map<number, { text: string; check: string }>();
@@ -667,7 +666,6 @@ function updateGallerySwcMetadata(): void {
   const check = swc?.check ?? message;
   if (swcTextEl.textContent !== text) swcTextEl.textContent = text;
   if (qaEl.textContent !== check) qaEl.textContent = check;
-  resetGalleryView.disabled = !swc;
 }
 
 /**
@@ -715,14 +713,13 @@ function showGallery(visible: boolean): void {
   if (visible === !galleryScroll.hidden) return;
   galleryScroll.hidden = !visible;
   viewerEl.hidden = visible;
-  galleryDisplayControls.hidden = !visible;
+  galleryOptions.hidden = !visible;
   if (visible) {
     selectAbort?.abort();
     ensureGallery();
     if (selectedId !== null) gallery?.select(String(selectedId), true);
     updateGallerySwcMetadata();
   } else {
-    resetGalleryView.disabled = true;
     void showSelectedSwc();
   }
   renderStatus();
@@ -733,6 +730,7 @@ function showGallery(visible: boolean): void {
 function clearGallery(): void {
   galleryRun?.abort();
   galleryRun = undefined;
+  galleryDisplay = gallery?.getDisplay() ?? galleryDisplay;
   gallery?.dispose();
   gallery = undefined;
   galleryStates.clear();
@@ -749,7 +747,8 @@ function ensureGallery(): SwcGrid {
       if (id === null || Number(id) !== selectedId) selectNeuron(id === null ? null : Number(id), "gallery");
     });
     gallery.setBackground(themeToggle.checked ? VIEWER_BG_DARK : VIEWER_BG_LIGHT);
-    gallery.setLineWidth(galleryLineWidthPx);
+    gallery.setDisplay(galleryDisplay);
+    gallery.showOptions(galleryOptions);
     for (const neuron of sortedNeurons()) {
       const id = String(neuron.neuron_id);
       gallery.add(id, galleryTileLabel(neuron));
@@ -926,17 +925,6 @@ galleryViewButton.addEventListener("click", openGallery);
 promptGallery.addEventListener("click", () => {
   if (galleryPaused) void downloadGallery(false);
   else openGallery();
-});
-resetGalleryView.addEventListener("click", () => {
-  if (selectedId !== null) gallery?.resetView(String(selectedId));
-});
-galleryLineWidth.addEventListener("change", () => {
-  const width = galleryLineWidth.valueAsNumber;
-  if (Number.isFinite(width)) {
-    galleryLineWidthPx = Math.max(1, Math.min(12, Math.round(width)));
-  }
-  galleryLineWidth.value = String(galleryLineWidthPx);
-  gallery?.setLineWidth(galleryLineWidthPx);
 });
 
 const analysis = mountAnalysis({ sourceFor: scope => {

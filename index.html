@@ -222,7 +222,8 @@
       #analysis-settings input,
       #analysis-source { width: 100%; }
       .result-row { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.4rem; }
-      .result-row label { flex: 0 0 2.6rem; }
+      .result-row[hidden] { display: none; }
+      .result-row label { flex: 0 0 auto; min-width: 2.6rem; }
       .result-row select { flex: 1 1 0; min-width: 0; }
       .result-row button { flex-shrink: 0; }
       #analysis-result-note { font-size: 0.75rem; }
@@ -239,7 +240,12 @@
         text-align: left;
         overflow-wrap: anywhere;
       }
-      #nicepool-result nice-pool { display: block; height: 34rem; container-type: inline-size; }
+      /* NicePool takes exactly the height left below the lists. Each min-height: 0 lets it shrink. */
+      #pooled-plots:not([hidden]),
+      #analysis-results:not([hidden]) { display: flex; flex-direction: column; }
+      #analysis-results { flex: 1; min-height: 0; }
+      #nicepool-result:not([hidden]) { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); }
+      #nicepool-result nice-pool { min-width: 0; min-height: 0; container-type: inline-size; }
       #sidebar-divider { grid-column: 3; }
       #plots-divider { grid-column: 5; }
       #pooled-plots { grid-column: 6; }
@@ -305,7 +311,8 @@
         gap: 0.28rem;
         padding: 0.28rem 0.4rem;
       }
-      #viewer-toolbar button {
+      #viewer-toolbar button,
+      .result-row button {
         font-size: 0.78rem;
         padding: 0.17rem 0.4rem;
       }
@@ -340,22 +347,13 @@
       /* Covers the empty catalog and viewer, but not the status line. */
       #viewer-footer { grid-row: 4; }
       #start-screen { grid-area: 1 / 1 / 4 / 2; z-index: 5; background: var(--bg); }
-      #gallery-display-controls[hidden] {
-        display: none;
-      }
-      #gallery-width-control {
-        flex-direction: row;
-        align-items: center;
-        font-size: 0.8rem;
-        white-space: nowrap;
-      }
-      #gallery-line-width {
-        width: 3rem;
-        padding: 0.2rem;
-        color: var(--fg);
-        background: var(--bg-input);
-        border: 1px solid var(--border-strong);
-        border-radius: 0.375rem;
+      #gallery-options {
+        grid-area: 3 / 1;
+        position: relative;
+        align-self: start;
+        justify-self: end;
+        margin-right: 0.75rem; /* Clear of the scrollbar. */
+        z-index: 1;
       }
       #viewer,
       #gallery-scroll {
@@ -661,9 +659,9 @@
           <a id="pubmed-link" href="#" target="_blank" rel="noopener noreferrer" hidden></a>
           <div class="hint">
             <p>
-              Enter a paper's PMID and press Fetch, then click a row to see that cell.
-              Try <code>39576005</code> or <code>25980955</code>.
+              Enter a paper's PMID and press Fetch, then click a row to view that cell.
             </p>
+            <p>Try <code>39576005</code>, <code>25980955</code> or <code>32463356</code>.</p>
             <button class="open-example" type="button">Explore an example</button>
             <p>
               The example is PMID 39576005,
@@ -718,16 +716,16 @@
         <section id="info-panel" hidden>
           <h2>Info</h2>
           <p>
-            Look at, measure and compare neuron reconstructions in your browser. Files you
+            Visualize, measure and compare neuron reconstructions in your browser. Files you
             open from your computer are never uploaded.
           </p>
           <p>
             <a href="https://mapmanager.github.io/neuromorpho-viewer/docs/" target="_blank" rel="noopener noreferrer">Read the documentation</a>
-            to get started and see how each measurement is made.
+            to get started and learn how each measurement is made.
           </p>
           <h3>About</h3>
           <p>
-            Made by Robert H. Cudmore. See more projects at
+            Made by Robert H. Cudmore. More projects are at
             <a href="https://mapmanager.net" target="_blank" rel="noopener noreferrer">mapmanager.net</a>.
             Questions and suggestions:
             <a href="mailto:robert.cudmore@gmail.com">robert.cudmore@gmail.com</a>
@@ -764,23 +762,18 @@
           <progress id="gallery-progress" aria-label="Cells loaded" hidden></progress>
           <button id="stop-gallery" type="button" hidden>Stop</button>
           <button id="retry-gallery" type="button" hidden>Retry failed</button>
-          <span id="gallery-display-controls" class="row" hidden>
-            <button id="reset-gallery-view" type="button" disabled>Reset view</button>
-            <label id="gallery-width-control">
-              Line width <input id="gallery-line-width" type="number" min="1" max="12" step="1" value="2" /> px
-            </label>
-          </span>
         </div>
         <div id="viewer"></div>
         <section id="view-prompt" class="centered-prompt" hidden>
           <button id="prompt-gallery" class="primary" type="button"></button>
-          <p>or click a row to see one cell</p>
+          <p>or click a row to view one cell</p>
         </section>
         <section id="gallery-scroll" aria-label="SWC gallery" hidden>
           <div id="swc-gallery"></div>
         </section>
+        <div id="gallery-options" hidden></div>
         <section id="start-screen" class="centered-prompt" aria-labelledby="start-title">
-          <h2 id="start-title">See, measure and compare neurons</h2>
+          <h2 id="start-title">Visualize, measure and compare neurons</h2>
           <button class="open-example primary" type="button">Explore an example</button>
           <p>
             136 mouse and monkey neurons, already measured and plotted. About 6 MB.<br />
@@ -802,7 +795,7 @@
       <div id="plots-divider" class="pane-divider" role="separator" tabindex="0" hidden
         aria-label="Resize pooled plots" aria-orientation="vertical" aria-controls="pooled-plots"></div>
       <aside id="pooled-plots" class="side-panel" aria-label="Pooled plots" hidden>
-        <p id="analysis-empty">Run an analysis to see its results.</p>
+        <p id="analysis-empty">Run an analysis to view its results.</p>
         <div id="analysis-results" hidden>
           <div class="result-row">
             <label for="analysis-run">Run</label>
@@ -814,6 +807,10 @@
             <label for="analysis-table">Table</label>
             <select id="analysis-table"></select>
             <span id="analysis-result-note" role="status"></span>
+          </div>
+          <div id="compartment-row" class="result-row" hidden>
+            <label for="analysis-compartment">Compartment</label>
+            <select id="analysis-compartment"></select>
           </div>
           <p id="saved-run-status" role="status"></p>
           <div id="nicepool-result" hidden></div>

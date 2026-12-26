@@ -40,8 +40,9 @@ Do not invent modules or cross-import NeuroMorpho types into `swc-viewer/`.
 1. User enters PMID → **Fetch** → `fetchNeuronsByPmid` → catalog table.
 2. Row click → `fetchCngSwcText` + `fetchMorphometryById` in parallel.
 3. SWC text → `SwcViewer.loadSwcText` → parse → mesh → fit camera.
-4. Viewer Options chrome (on `SwcViewer`) controls tubes/lines, line width,
-   scale bar, reset view, and screenshots. Double-click the canvas also
+4. The Options panel (`OptionsPanel.ts`, shared by `SwcViewer` and `SwcGrid`)
+   controls tubes/lines, line width, scale bar and reset view. In the gallery
+   it changes every tile. Only `SwcViewer` offers screenshots. Double-click the canvas also
    calls `fitCamera` (same as Reset view). Dismiss Options via toggle,
    Close, or Esc (no click-away — table/catalog clicks must keep Options
    open across SWC swaps). Display state and Options open/closed are

@@ -1,6 +1,6 @@
 # Neuron Morphology Viewer
 
-Look at, measure and compare neuron reconstructions in your web browser. There is
+Visualize, measure and compare neuron reconstructions in your web browser. There is
 nothing to install and no account to create.
 
 [Open the viewer](https://mapmanager.github.io/neuromorpho-viewer/){ .md-button .md-button--primary }
@@ -10,10 +10,10 @@ nothing to install and no account to create.
 
 ## Who it is for
 
-Anyone who works with traced neurons or glia and wants answers without writing
-code. For example:
+Anyone who works with neuron reconstructions, also called tracings, and wants
+answers without writing code. Glia work too. For example:
 
-- You read a paper and want to see its cells in 3D.
+- You read a paper and want to view its cells in 3D.
 - You want to know whether two groups of cells differ in size or branching.
 - You have a folder of your own tracings and want to check and measure them.
 
@@ -34,8 +34,9 @@ Click a point in a plot to find that cell in the gallery.
 ### Cells from a paper
 
 1. Find the paper's **PMID**, the number in its PubMed address.
-2. Type it in the box at the top and press **Fetch**. Try `39576005`.
-3. Click a row to see that cell in 3D, or press **Load all cells** to see
+2. Type it in the box at the top and press **Fetch**. Try `39576005`,
+   `25980955` or `32463356`.
+3. Click a row to view that cell in 3D, or press **Load all cells** to view
    them all. **Single** and **Gallery** switch between the two views.
 
 This works for papers whose cells are in
@@ -56,7 +57,9 @@ subfolders. Your files are read in your browser and are never uploaded.
 1. Open the **Analysis** panel and choose the selected cell or the full cohort.
    A paper's full cohort needs all its cells loaded first.
 2. Press **Run all analyses**.
-3. Choose a table above the plots. Click a point to see that cell in 3D.
+3. Choose a table above the plots. If the files label axons and dendrites, also
+   choose which [compartment](analysis-tables.md#compartments) to plot. Click a
+   point to view that cell in 3D.
 
 ![The Analysis panel with its two settings](images/analysis-panel.jpg)
 
@@ -82,7 +85,7 @@ Good tools already exist for tracing neurons, editing SWC files and scripting
 measurements. Going from a published paper to a figure comparing its cells often
 still means downloading files, installing software and writing code.
 
-This site puts those steps in one page: find a paper's cells, look at them, check
+This site puts those steps in one page: find a paper's cells, view them, check
 them, measure them, and compare groups in plots that stay linked to the 3D cells.
 
 It does not trace or edit neurons, and it does not run statistical tests. See

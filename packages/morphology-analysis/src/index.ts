@@ -10,19 +10,23 @@ import {
   openingAngle, radialSegment, subtract,
 } from "./geometry.ts";
 import { countBranching } from "./branching.ts";
+import { compartmentFilter } from "./compartments.ts";
 import { convexHull, maxDiameter, projectedAreaXY } from "./hull.ts";
 import { DEFAULT_SOMA_ZONE_UM, cableLength, neuriteEdges, resolveSoma } from "./soma.ts";
 
 export { checkSwc, type SomaKind, type SwcCheck, type SwcWarning } from "./soma.ts";
+export {
+  DENDRITE_CODES, cohortCompartments, compartmentName, neuriteCodes, type CompartmentCodes,
+} from "./compartments.ts";
 export { parseSwc, type Morphology, type Point, type SwcNode } from "./swc.ts";
 export { parameterSchemas, PARAMETER_SCHEMA_VERSION } from "./schema.ts";
 export type {
-  AnalysisTable, ColumnSchema, Diagnostic, ParameterSchema, RadialOptions,
+  AnalysisTable, ColumnSchema, CompartmentOptions, Diagnostic, ParameterSchema, RadialOptions,
   ShellOptions, ShollOptions, SomaZoneOptions, TableId, TableValue, TerminalOptions,
 } from "./schema.ts";
 
 /**
- * Summarize branching and size in one row per cell.
+ * Summarize branching and size of a cell, or of one compartment, in one row.
  * The hull covers every neurite sample plus the soma center, so the way a file
  * writes its soma does not change the result. 3D hull values are null when flat.
  * @throws If options violate the parameter schema.
@@ -30,8 +34,9 @@ export type {
 export function cellMorphology(morphology: Morphology, cellId: string, options: SomaZoneOptions = {}): AnalysisTable {
   validateOptions("cell_morphology", options);
   const somaZoneUm = options.somaZoneUm ?? DEFAULT_SOMA_ZONE_UM;
+  const codes = options.compartmentCodes ?? null;
   const soma = resolveSoma(morphology, somaZoneUm);
-  const neurites = morphology.nodes.filter(node => node.type !== 1).map(node => node.point);
+  const neurites = morphology.nodes.filter(compartmentFilter(codes)).map(node => node.point);
   const points = [...neurites, soma.center];
   const hull = convexHull(points);
   const extent = (axis: 0 | 1 | 2) => {
@@ -43,9 +48,9 @@ export function cellMorphology(morphology: Morphology, cellId: string, options: 
     }
     return high - low;
   };
-  const branching = countBranching(morphology, soma);
-  const cable = cableLength(morphology);
-  return table("cell_morphology", cellId, {
+  const branching = countBranching(morphology, soma, codes);
+  const cable = cableLength(morphology, codes);
+  return table("cell_morphology", cellId, codes, {
     somaZoneUm, somaKind: soma.kind, somaCenterUm: [...soma.center],
   }, [{ key: [], values: {
     primary_process_count: branching.primaryProcesses,
@@ -71,13 +76,12 @@ export function cellMorphology(morphology: Morphology, cellId: string, options: 
 function radialInput(morphology: Morphology, options: RadialOptions) {
   const soma = resolveSoma(morphology);
   const center = options.centerUm ?? soma.center;
-  const code = options.compartmentCode ?? null;
-  const segments = neuriteEdges(morphology).flatMap(({ parent, child }) => {
-    if (code !== null && child.type !== code) return [];
+  const codes = options.compartmentCodes ?? null;
+  const segments = neuriteEdges(morphology, codes).flatMap(({ parent, child }) => {
     const segment = radialSegment(parent.point, child.point, center);
     return segment ? [{ ...segment, parentId: parent.id, childId: child.id }] : [];
   });
-  return { segments, code, center,
+  return { segments, codes, center,
     centerSource: options.centerUm ? "explicit" : soma.kind === "none" ? "swc_root" : "soma_mean" };
 }
 
@@ -133,7 +137,7 @@ function firstAtLeast(values: readonly number[], limit: number): number {
  */
 export function shollCrossings(morphology: Morphology, cellId: string, options: ShollOptions = {}): AnalysisTable {
   validateOptions("sholl_crossings", options);
-  const { segments, code, center, centerSource } = radialInput(morphology, options);
+  const { segments, codes, center, centerSource } = radialInput(morphology, options);
   const radii = options.radiiUm ? [...options.radiiUm] : defaultRadialGrid(radialExtent(segments), options.radialStepUm);
   const counts = radii.map(() => 0);
   const sides = radii.map(() => new Map<number, number>());
@@ -162,10 +166,10 @@ export function shollCrossings(morphology: Morphology, cellId: string, options: 
   const observations = radii.map((radius, index) => {
     let count = counts[index];
     for (const side of sides[index].values()) if (side === 3) count++;
-    return { key: [code, radius], values: { compartment_code: code, radius_um: radius, crossing_count: count } };
+    return { key: [radius], values: { radius_um: radius, crossing_count: count } };
   });
-  return table("sholl_crossings", cellId, {
-    radiiUm: radii, radialStepUm: options.radiiUm ? null : options.radialStepUm ?? 10, centerUm: [...center], centerSource, compartmentCode: code,
+  return table("sholl_crossings", cellId, codes, {
+    radiiUm: radii, radialStepUm: options.radiiUm ? null : options.radialStepUm ?? 10, centerUm: [...center], centerSource,
     boundaryToleranceUm: BOUNDARY_TOLERANCE_UM,
   }, observations);
 }
@@ -177,7 +181,7 @@ export function shollCrossings(morphology: Morphology, cellId: string, options: 
  */
 export function radialCableLength(morphology: Morphology, cellId: string, options: ShellOptions = {}): AnalysisTable {
   validateOptions("radial_cable_length", options);
-  const { segments, code, center, centerSource } = radialInput(morphology, options);
+  const { segments, codes, center, centerSource } = radialInput(morphology, options);
   const bounds = options.shellEdgesUm ? [...options.shellEdgesUm] : [0, ...defaultRadialGrid(radialExtent(segments), options.radialStepUm)];
   const lengths = bounds.slice(1).map(() => 0);
   for (const segment of segments) {
@@ -192,11 +196,11 @@ export function radialCableLength(morphology: Morphology, cellId: string, option
       start = end;
     }
   }
-  return table("radial_cable_length", cellId, {
-    shellEdgesUm: bounds, radialStepUm: options.shellEdgesUm ? null : options.radialStepUm ?? 10, centerUm: [...center], centerSource, compartmentCode: code,
+  return table("radial_cable_length", cellId, codes, {
+    shellEdgesUm: bounds, radialStepUm: options.shellEdgesUm ? null : options.radialStepUm ?? 10, centerUm: [...center], centerSource,
   }, lengths.map((length, index) => ({
-    key: [code, bounds[index], bounds[index + 1]],
-    values: { compartment_code: code, inner_radius_um: bounds[index],
+    key: [bounds[index], bounds[index + 1]],
+    values: { inner_radius_um: bounds[index],
       outer_radius_um: bounds[index + 1], cable_length_um: length },
   })));
 }
@@ -209,7 +213,8 @@ export function radialCableLength(morphology: Morphology, cellId: string, option
 export function terminalPathLengths(morphology: Morphology, cellId: string,
   options: TerminalOptions = {}): AnalysisTable {
   validateOptions("terminal_path_lengths", options);
-  const code = options.compartmentCode ?? null;
+  const codes = options.compartmentCodes ?? null;
+  const included = compartmentFilter(codes);
   const distance = new Map<number, number>([[morphology.root.id, 0]]);
   const tips = [];
   for (const node of morphology.nodes.slice(1)) {
@@ -217,13 +222,13 @@ export function terminalPathLengths(morphology: Morphology, cellId: string,
     const length = node.type === 1 || parent.type === 1
       ? 0 : distance.get(parent.id)! + norm(subtract(node.point, parent.point));
     distance.set(node.id, length);
-    if (node.type !== 1 && !morphology.children.has(node.id) && (code === null || code === node.type)) {
+    if (included(node) && !morphology.children.has(node.id)) {
       tips.push({ key: [node.id],
-        values: { compartment_code: node.type, tip_node_id: node.id, path_length_um: length } });
+        values: { tip_node_id: node.id, path_length_um: length } });
     }
   }
-  return table("terminal_path_lengths", cellId, {
-    compartmentCode: code, pathOrigin: "tracing_root_or_first_non_soma_point",
+  return table("terminal_path_lengths", cellId, codes, {
+    pathOrigin: "tracing_root_or_first_non_soma_point",
   }, tips);
 }
 
@@ -241,20 +246,23 @@ function daughterSection(morphology: Morphology, fork: SwcNode, daughter: SwcNod
 
 /**
  * Measure local and remote opening angles at binary neurite forks, in radians.
- * Forks inside the soma are skipped. Reports unsupported multifurcations and undefined vectors as diagnostics.
+ * Forks inside the soma are skipped. In a compartment, only its own branches count
+ * towards a fork. Reports unsupported multifurcations and undefined vectors as diagnostics.
  * @throws If options violate the angle parameter schema.
  */
 export function bifurcationAngles(morphology: Morphology, cellId: string,
   options: SomaZoneOptions = {}): AnalysisTable {
   validateOptions("bifurcation_angles", options);
   const somaZoneUm = options.somaZoneUm ?? DEFAULT_SOMA_ZONE_UM;
+  const codes = options.compartmentCodes ?? null;
+  const included = compartmentFilter(codes);
   const soma = resolveSoma(morphology, somaZoneUm);
   const diagnostics: Diagnostic[] = [];
   const observations = [];
   for (const fork of morphology.nodes) {
     const isRoot = fork.id === morphology.root.id;
-    if (soma.nodeIds.has(fork.id)) continue;
-    const children = morphology.children.get(fork.id) ?? [];
+    if (soma.nodeIds.has(fork.id) || !included(fork)) continue;
+    const children = (morphology.children.get(fork.id) ?? []).filter(child => !codes || included(child));
     if (children.length > 2) diagnostics.push({ nodeId: fork.id, code: "multifurcation" });
     if (children.length !== 2 || children.some(child => child.type === 1)) continue;
     const [a, b] = [...children].sort((left, right) => left.id - right.id);
@@ -271,5 +279,5 @@ export function bifurcationAngles(morphology: Morphology, cellId: string,
       is_root_fork: isRoot, local_angle_rad: local, remote_angle_rad: remote,
     } });
   }
-  return table("bifurcation_angles", cellId, { somaZoneUm, somaKind: soma.kind }, observations, diagnostics);
+  return table("bifurcation_angles", cellId, codes, { somaZoneUm, somaKind: soma.kind }, observations, diagnostics);
 }

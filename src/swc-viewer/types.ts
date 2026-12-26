@@ -71,6 +71,14 @@ export interface ParsedSwc {
  */
 export type RenderMode = "tubes" | "lines";
 
+/** How tracings are drawn. */
+export interface SwcDisplay {
+  renderMode: RenderMode;
+  /** Screen-space line width in CSS pixels, for lines mode. */
+  lineWidthPx: number;
+  scalebarVisible: boolean;
+}
+
 /**
  * Construction options for {@link SwcViewer}.
  *

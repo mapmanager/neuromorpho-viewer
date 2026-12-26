@@ -12,7 +12,7 @@ const headings: Record<TableId, string> = {
 
 test("docs/analysis-tables.md lists every analysis column, and no others", async () => {
   const page = readFileSync(new URL("../../docs/analysis-tables.md", import.meta.url), "utf8");
-  const metadata = { neuron_id: 1, neuron_name: "n", species: null, strain: null, "Ch+/Ch-": null, folder: null };
+  const metadata = { neuron_id: 1, neuron_name: "n", archive: null, species: null, strain: null, brain_region: null, cell_type: null, "Ch+/Ch-": null, folder: null };
   const run = await analyzeCells([{ metadata, text: "1 1 0 0 0 5 -1\n2 3 9 0 0 1 1" }],
     { somaZoneUm: 5, radialStepUm: 10 }, () => true);
   for (const [id, heading] of Object.entries(headings) as [TableId, string][]) {

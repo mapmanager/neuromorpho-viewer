@@ -23,11 +23,12 @@ SOMA_ZONE_UM = 5.0
 RELATIVE_TOLERANCE = 1e-9
 
 
-def measure(path: Path) -> dict[str, float | None]:
+def measure(path: Path, codes: list[int] | None) -> dict[str, float | None]:
     """Measure one SWC file with the package's documented soma rules.
 
     Args:
         path: SWC file with one root.
+        codes: SWC types to measure as if other neurites were absent, or None for all.
 
     Returns:
         Values keyed by the package's column names. 3D hull values are None when flat.
@@ -53,15 +54,17 @@ def measure(path: Path) -> dict[str, float | None]:
             soma.add(node)
             stack += [c for c in children[node] if np.linalg.norm(point[c] - point[root]) <= SOMA_ZONE_UM]
 
-    # Walk every process outward, adding one order at each fork.
-    starts = [i for i in ids if i not in soma and (i == root or parent[i] in soma)]
+    neurites = {i for i in ids if kind[i] != 1 and (codes is None or kind[i] in codes)}
+    # Walk every process outward, adding one order at each fork. A compartment's
+    # processes start at the soma or where they leave another compartment.
+    starts = [i for i in neurites - soma if i == root or parent[i] in soma or parent[i] not in neurites]
     by_order: dict[int, int] = defaultdict(int, {0: len(starts)})
     forks = tips = 0
     stack = [(i, 0) for i in starts]
     while stack:
         node, order = stack.pop()
-        following = [c for c in children[node] if kind[c] != 1]
-        tips += not following
+        following = [c for c in children[node] if c in neurites]
+        tips += not any(kind[c] != 1 for c in children[node])
         if len(following) > 1:
             forks += 1
             order += 1
@@ -72,16 +75,16 @@ def measure(path: Path) -> dict[str, float | None]:
     cable = sum(
         np.linalg.norm(point[i] - point[parent[i]])
         for i in ids
-        if i != root and kind[i] != 1 and kind[parent[i]] != 1
+        if i in neurites and i != root and kind[parent[i]] != 1
     )
-    cloud = np.array([point[i] for i in ids if kind[i] != 1] + [center])
+    cloud = np.array([point[i] for i in ids if i in neurites] + [center])
     result: dict[str, float | None] = {
         "primary_process_count": len(starts),
         "branch_point_count": forks,
         "first_order_process_count": by_order[1],
         "second_order_process_count": by_order[2],
         "tip_count": tips,
-        "soma_zone_fork_count": 0 if has_soma else sum(len(children[i]) > 1 for i in soma),
+        "soma_zone_fork_count": 0 if has_soma else sum(sum(c in neurites for c in children[i]) > 1 for i in soma),
         "cable_length_um": cable,
         "extent_x_um": np.ptp(cloud[:, 0]),
         "extent_y_um": np.ptp(cloud[:, 1]),
@@ -121,7 +124,7 @@ def main() -> None:
     worst: dict[str, float] = {}
     mismatches: list[str] = []
     for row in rows:
-        for column, expected in measure(directory / row["cell_id"]).items():
+        for column, expected in measure(directory / row["cell_id"], row["codes"]).items():
             actual = row[column]
             if actual is None or expected is None:
                 difference = 0.0 if actual is expected else float("inf")
@@ -129,8 +132,9 @@ def main() -> None:
                 difference = abs(actual - expected) / max(1.0, abs(expected))
             worst[column] = max(worst.get(column, 0.0), difference)
             if difference > RELATIVE_TOLERANCE:
-                mismatches.append(f"{row['cell_id']} {column}: package {actual}, SciPy {expected}")
-    print(f"{len(rows)} cells")
+                mismatches.append(f"{row['cell_id']} {row['compartment']} {column}: package {actual}, SciPy {expected}")
+    parts = sorted({row["compartment"] for row in rows})
+    print(f"{len({row['cell_id'] for row in rows})} cells, {len(rows)} rows: {', '.join(parts)}")
     for column, difference in worst.items():
         print(f"{column:28s} {difference:.1e}")
     if mismatches or not rows:

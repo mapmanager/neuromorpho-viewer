@@ -85,7 +85,8 @@ uv run packages/morphology-analysis/compare_with_scipy.py nmo_39576005
 
 The first command downloads the 136 cells of PMID `39576005` into `nmo_39576005/`.
 On those cells every compared column agrees to within rounding error. The comparison
-is a check, not part of the build, and does not yet cover the other four tables.
+covers each [compartment](analysis-tables.md#compartments) as well as the whole cell.
+It is a check, not part of the build, and does not yet cover the other four tables.
 
 A second check runs all the radial, tip and angle analyses on the same cells and
 tests them against known totals:

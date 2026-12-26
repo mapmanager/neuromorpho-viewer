@@ -6,6 +6,7 @@
  * treated as part of the soma.
  */
 
+import { compartmentFilter, type CompartmentCodes } from "./compartments.ts";
 import { norm, subtract } from "./geometry.ts";
 import type { Morphology, Point, SwcNode } from "./swc.ts";
 
@@ -70,17 +71,21 @@ export function isSomaConnectingLine(parent: SwcNode, child: SwcNode): boolean {
   return parent.type === 1 && child.type !== 1;
 }
 
-/** Neurite edges as parent/child pairs, without soma edges or soma connecting lines. */
-export function neuriteEdges(morphology: Morphology): { parent: SwcNode; child: SwcNode }[] {
+/**
+ * Neurite edges as parent/child pairs, without soma edges or soma connecting lines.
+ * An edge belongs to the compartment of its child.
+ */
+export function neuriteEdges(morphology: Morphology, codes: CompartmentCodes = null): { parent: SwcNode; child: SwcNode }[] {
+  const included = compartmentFilter(codes);
   return morphology.nodes.slice(1).flatMap(child => {
     const parent = morphology.byId.get(child.parentId)!;
-    return child.type === 1 || isSomaConnectingLine(parent, child) ? [] : [{ parent, child }];
+    return !included(child) || isSomaConnectingLine(parent, child) ? [] : [{ parent, child }];
   });
 }
 
 /** Total neurite centerline length in µm. */
-export function cableLength(morphology: Morphology): number {
-  return neuriteEdges(morphology)
+export function cableLength(morphology: Morphology, codes: CompartmentCodes = null): number {
+  return neuriteEdges(morphology, codes)
     .reduce((sum, { parent, child }) => sum + norm(subtract(child.point, parent.point)), 0);
 }
 

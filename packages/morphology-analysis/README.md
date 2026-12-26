@@ -54,11 +54,14 @@ and defaults. Validation rejects unknown keys and invalid settings.
 Pass `centerUm` when a different anatomical center is intended.
 Without explicit radii, radial grids use `radialStepUm` (10 µm). To compare
 cells, get shared radii from `resolveRadialGrid(trees, options)`.
-`compartmentCode` selects one raw SWC type. Omit it for all neurites.
-Use separate calls to get separate compartment profiles.
+Every analysis takes `compartmentCodes`, a list of SWC types measured as if the
+other neurites were absent. `[2]` is the axon and `[3, 4]` all dendrites. Omit it
+for all neurites. Each row names its group in `compartment`. Use one call per group,
+and `cohortCompartments(trees)` to list the groups worth measuring in a cohort.
 
 `cellMorphology` returns one row per cell with branching counts, cable length,
-convex hull measurements and extents. A primary process leaves the soma. Each
+convex hull measurements and extents. A primary process leaves the soma, or
+another compartment when only one is measured. Each
 fork adds one order, so second-order processes come after two forks. A fork into
 three or more counts as one branch point. The hull covers every neurite sample
 plus the soma center. 3D hull values are null for a flat tracing.

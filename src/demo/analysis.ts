@@ -1,6 +1,6 @@
 /** Analysis panel: check SWC files, run every analysis, and choose which run and table to plot. */
 import { parameterSchemas, type SomaKind, type TableId } from "../../packages/morphology-analysis/src/index.ts";
-import { mountAnalysisResults, openingFilter } from "./analysis-results.ts";
+import { compartmentChoices, mountAnalysisResults, openingFilter } from "./analysis-results.ts";
 import {
   analyzeCells, checkCells, errorMessage,
   type AnalysisRun, type AnalysisSettings, type CellInput, type CheckResult, type Progress,
@@ -100,6 +100,8 @@ export function mountAnalysis(host: AnalysisHost): AnalysisPanel {
   const resultPanel = get("analysis-results");
   const runSelect = get<HTMLSelectElement>("analysis-run");
   const tableSelect = get<HTMLSelectElement>("analysis-table");
+  const compartmentRow = get("compartment-row");
+  const compartmentSelect = get<HTMLSelectElement>("analysis-compartment");
   const note = get("analysis-result-note");
   const saveButton = get<HTMLButtonElement>("save-run");
   const deleteButton = get<HTMLButtonElement>("delete-run");
@@ -155,6 +157,7 @@ export function mountAnalysis(host: AnalysisHost): AnalysisPanel {
     saveButton.disabled = !entry || entry.savedId !== undefined || isLocal;
     saveButton.title = isLocal ? "Only runs from a PMID can be saved" : "Save this run in this browser";
     deleteButton.disabled = entry?.savedId === undefined;
+    compartmentRow.hidden = true;
     if (entry && !entry.run) {
       results.show(null);
       tableSelect.replaceChildren();
@@ -180,7 +183,10 @@ export function mountAnalysis(host: AnalysisHost): AnalysisPanel {
       ...Object.values(openingFilter(run)).map(value => `Opens on ${value} only`),
       ...(run.skipped.length ? [`${run.skipped.length} unreadable, skipped`] : []),
     ].join(" · ");
-    results.show({ run, tableId });
+    const { choices, opening } = compartmentChoices(run, tableId);
+    compartmentRow.hidden = !choices.length;
+    compartmentSelect.replaceChildren(...choices.map(name => new Option(name, name, false, name === opening)));
+    results.show({ run, tableId, compartment: opening });
   }
 
   function renderResults(activeKey = runSelect.value): void {
@@ -326,6 +332,10 @@ export function mountAnalysis(host: AnalysisHost): AnalysisPanel {
     if (!run) return;
     tableByScope[run.scope] = tableSelect.value as TableId;
     void renderRun();
+  });
+  compartmentSelect.addEventListener("change", () => {
+    const run = selectedEntry()?.run;
+    if (run) results.show({ run, tableId: tableSelect.value as TableId, compartment: compartmentSelect.value });
   });
   return { refresh, highlight: results.highlight, addRun };
 }

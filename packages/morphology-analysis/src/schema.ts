@@ -1,14 +1,19 @@
 /** Serializable result and editable analysis parameter contracts. */
 
+import { compartmentName, type CompartmentCodes } from "./compartments.ts";
 import { DEFAULT_SOMA_ZONE_UM } from "./soma.ts";
 import type { Point } from "./swc.ts";
 
+/** Input shared by every analysis. */
+export interface CompartmentOptions {
+  /** Measure only these SWC type codes, as if other neurites were absent. Defaults to all neurites. */
+  compartmentCodes?: CompartmentCodes;
+}
+
 /** Input shared by the two radial analyses. */
-export interface RadialOptions {
+export interface RadialOptions extends CompartmentOptions {
   /** Explicit center in µm. Defaults to the mean type-1 sample, or the tracing root without one. */
   centerUm?: Point | null;
-  /** Filter cable by the child's raw SWC code. Defaults to all neurites. */
-  compartmentCode?: number | null;
   /** Spacing of the automatic radial grid in µm. Defaults to 10. Ignored with explicit radii. */
   radialStepUm?: number;
 }
@@ -25,14 +30,11 @@ export interface ShellOptions extends RadialOptions {
   shellEdgesUm?: readonly number[] | null;
 }
 
-/** Settings for anatomical terminal path lengths. */
-export interface TerminalOptions {
-  /** Filter tips by raw SWC code, retaining their full upstream paths. */
-  compartmentCode?: number | null;
-}
+/** Settings for anatomical terminal path lengths. Paths always run back to the soma. */
+export type TerminalOptions = CompartmentOptions;
 
 /** Settings for per-cell branching and size, and for bifurcation angles. */
-export interface SomaZoneOptions {
+export interface SomaZoneOptions extends CompartmentOptions {
   /** Soma zone radius in µm for tracings without type-1 samples. Forks inside belong to the soma. Defaults to 5. */
   somaZoneUm?: number;
 }
@@ -40,7 +42,7 @@ export interface SomaZoneOptions {
 /** Editable parameter metadata for a thin host. A null default can mean automatic resolution. */
 export interface ParameterSchema {
   readonly key: string;
-  readonly type: "number[]" | "number" | "integer";
+  readonly type: "number[]" | "integer[]" | "number";
   readonly label: string;
   readonly description: string;
   readonly units: string | null;
@@ -59,9 +61,9 @@ const center = {
   units: "µm", required: false, default: null, minItems: 3, maxItems: 3,
 } as const;
 const compartment = {
-  key: "compartmentCode", type: "integer", label: "Compartment",
-  description: "Raw SWC type code. Leave unset to include all neurites.",
-  units: null, required: false, default: null, minimum: 0,
+  key: "compartmentCodes", type: "integer[]", label: "Compartment",
+  description: "SWC type codes measured together, ascending. Leave unset to include all neurites.",
+  units: null, required: false, default: null, minItems: 1, minimum: 0, strictlyIncreasing: true,
 } as const;
 
 const radialStep = {
@@ -76,11 +78,11 @@ const somaZone = {
 } as const;
 
 /** Parameter schema version stored with effective settings. */
-export const PARAMETER_SCHEMA_VERSION = 3;
+export const PARAMETER_SCHEMA_VERSION = 4;
 
 /** Ordered editable inputs keyed by analysis table ID. */
 export const parameterSchemas = {
-  cell_morphology: [somaZone],
+  cell_morphology: [somaZone, compartment],
   sholl_crossings: [
     { key: "radiiUm", type: "number[]", label: "Sholl radii",
       description: "Explicit radii. Leave unset to step through the cable extent.",
@@ -94,9 +96,9 @@ export const parameterSchemas = {
     radialStep, center, compartment,
   ],
   terminal_path_lengths: [
-    { ...compartment, description: "Filter anatomical tips by raw SWC code. The full upstream path is measured." },
+    { ...compartment, description: "Include only tips of these SWC type codes. The full upstream path is measured." },
   ],
-  bifurcation_angles: [somaZone],
+  bifurcation_angles: [somaZone, compartment],
 } as const satisfies Record<string, readonly ParameterSchema[]>;
 
 /** Stable identifier of an analysis and its table. */
@@ -150,8 +152,8 @@ const identifiers = [
   column("row_id", "Row ID", "Stable identity within a table.", null, "Identity", "string", { show_in_gui: false }),
   column("cell_id", "Cell", "Host-supplied tracing identity.", null, "Identity", "string", { categorical: true }),
 ];
-const typeCode = column("compartment_code", "SWC compartment", "Raw type code. Null denotes all neurites.", null,
-  "Anatomy", "number", { nullable: true, categorical: true });
+const compartmentColumn = column("compartment", "Compartment", "Part of the cell measured. All means every neurite.", null,
+  "Anatomy", "string", { categorical: true });
 const angle = { nullable: true };
 
 const size = (name: string, label: string, units: string, description: string, nullable = false) =>
@@ -160,7 +162,7 @@ const count = (name: string, label: string, description: string, nullable = fals
   column(name, label, description, null, "Branching", "number", { nullable });
 
 const tableDefinitions = {
-  cell_morphology: { grain: "cell", columns: [
+  cell_morphology: { grain: "cell × compartment", columns: [
     count("primary_process_count", "Primary processes", "Processes leaving the soma."),
     count("branch_point_count", "Branch points", "Forks outside the soma. A fork into three or more counts once."),
     count("first_order_process_count", "First-order processes", "Processes after one fork."),
@@ -169,28 +171,28 @@ const tableDefinitions = {
     count("tip_count", "Tips", "Neurite endings outside the soma."),
     count("soma_zone_fork_count", "Soma zone forks", "Forks left out because they lie inside the soma zone."),
     size("cable_length_um", "Cable length", "µm", "Total neurite length without soma connecting lines."),
-    size("hull_volume_um3", "Hull volume", "µm³", "Volume of the convex hull. Null for a flat tracing.", true),
-    size("hull_area_um2", "Hull surface area", "µm²", "Surface area of the convex hull.", true),
-    column("hull_sphericity", "Hull sphericity", "Surface area of a sphere of equal volume divided by hull area. One is a sphere.",
+    size("hull_volume_um3", "3D hull volume", "µm³", "Volume of the 3D convex hull. Null for a flat tracing.", true),
+    size("hull_area_um2", "3D hull surface area", "µm²", "Surface area of the 3D convex hull.", true),
+    column("hull_sphericity", "3D hull sphericity", "Surface area of a sphere of equal volume divided by hull area. One is a sphere.",
       null, "Size", "number", { nullable: true }),
-    size("projected_area_um2", "Projected XY area", "µm²", "Area of the convex outline seen along Z."),
+    size("projected_area_um2", "2D hull area", "µm²", "Area of the 2D convex hull in XY, ignoring Z."),
     size("max_diameter_um", "Maximum diameter", "µm", "Largest distance between any two points."),
     size("extent_x_um", "X extent", "µm", "Size along X."),
     size("extent_y_um", "Y extent", "µm", "Size along Y."),
     size("extent_z_um", "Z extent", "µm", "Size along Z."),
-    size("centroid_distance_um", "Soma to hull centroid", "µm", "Distance from the soma to the hull's center of mass.", true),
-    size("cable_density_mm_per_mm3", "Cable density", "mm/mm³", "Cable length divided by hull volume.", true)] },
-  sholl_crossings: { grain: "cell × compartment × radius", columns: [typeCode,
+    size("centroid_distance_um", "Soma to 3D hull centroid", "µm", "Distance from the soma to the hull's center of mass.", true),
+    size("cable_density_mm_per_mm3", "Cable density", "mm/mm³", "Cable length divided by 3D hull volume.", true)] },
+  sholl_crossings: { grain: "cell × compartment × radius", columns: [
     column("radius_um", "Radius (µm)", "Distance from the configured center.", "µm", "Radial geometry"),
     column("crossing_count", "Sholl crossings", "Number of centerline crossings.", null, "Radial geometry")] },
-  radial_cable_length: { grain: "cell × compartment × shell", columns: [typeCode,
+  radial_cable_length: { grain: "cell × compartment × shell", columns: [
     column("inner_radius_um", "Inner radius (µm)", "Inner shell boundary.", "µm", "Radial geometry"),
     column("outer_radius_um", "Outer radius (µm)", "Outer shell boundary.", "µm", "Radial geometry"),
     column("cable_length_um", "Cable length (µm)", "Length of cable inside the shell.", "µm", "Radial geometry")] },
-  terminal_path_lengths: { grain: "cell × tip", columns: [typeCode,
+  terminal_path_lengths: { grain: "cell × compartment × tip", columns: [
     column("tip_node_id", "Tip node ID", "Original SWC terminal node ID.", null, "Identity", "number", { show_in_gui: false }),
     column("path_length_um", "Terminal path length (µm)", "Cable length along the upstream path to the tip.", "µm", "Path geometry")] },
-  bifurcation_angles: { grain: "cell × binary fork", columns: [
+  bifurcation_angles: { grain: "cell × compartment × binary fork", columns: [
     column("fork_node_id", "Fork node ID", "Original SWC fork node ID.", null, "Identity", "number", { show_in_gui: false }),
     column("daughter_a_id", "First daughter ID", "First daughter SWC node ID.", null, "Identity", "number", { show_in_gui: false }),
     column("daughter_b_id", "Second daughter ID", "Second daughter SWC node ID.", null, "Identity", "number", { show_in_gui: false }),
@@ -202,19 +204,20 @@ const tableDefinitions = {
 } satisfies Record<TableId, { grain: string; columns: ColumnSchema[] }>;
 
 /** Construct a result with a consistent schema and stable IDs. */
-export function table(id: TableId, cellId: string, parameters: AnalysisTable["parameters"],
+export function table(id: TableId, cellId: string, codes: CompartmentCodes, parameters: AnalysisTable["parameters"],
   observations: readonly { key: readonly TableValue[]; values: Record<string, TableValue> }[],
   diagnostics: readonly Diagnostic[] = []): AnalysisTable {
   if (typeof cellId !== "string" || !cellId.trim()) throw new Error("cellId must be nonempty");
   const definition = tableDefinitions[id];
+  const compartment = compartmentName(codes);
   return {
     table_id: id, schema_version: 1, parameter_schema_version: PARAMETER_SCHEMA_VERSION,
-    algorithm_version: "0.2.0", cell_id: cellId, row_grain: definition.grain, row_id_column: "row_id",
-    columns: [...identifiers, ...definition.columns],
+    algorithm_version: "0.3.0", cell_id: cellId, row_grain: definition.grain, row_id_column: "row_id",
+    columns: [...identifiers, compartmentColumn, ...definition.columns],
     rows: observations.map(({ key, values }) => ({
-      row_id: JSON.stringify([cellId, id, ...key]), cell_id: cellId, ...values,
+      row_id: JSON.stringify([cellId, id, compartment, ...key]), cell_id: cellId, compartment, ...values,
     })),
-    parameters, diagnostics,
+    parameters: { ...parameters, compartmentCodes: codes && [...codes] }, diagnostics,
   };
 }
 
@@ -230,16 +233,16 @@ export function validateOptions(id: TableId, options: object): void {
     if (value === undefined && !field.required) continue;
     if (value === null && field.default === null) continue;
     const numberOk = (item: unknown): item is number =>
-      typeof item === "number" && Number.isFinite(item)
+      typeof item === "number" && (field.type === "integer[]" ? Number.isSafeInteger(item) : Number.isFinite(item))
       && (field.minimum === undefined || item >= field.minimum)
       && (field.exclusiveMinimum === undefined || item > field.exclusiveMinimum);
     let valid: boolean;
-    if (field.type === "number[]") {
+    if (field.type !== "number") {
       valid = Array.isArray(value)
         && value.length >= (field.minItems ?? 0) && value.length <= (field.maxItems ?? Infinity)
         && Array.from(value).every((item, index) => numberOk(item)
           && (!field.strictlyIncreasing || index === 0 || item > value[index - 1]));
-    } else valid = numberOk(value) && (field.type === "number" || Number.isSafeInteger(value));
+    } else valid = numberOk(value);
     if (!valid) throw new Error(`Invalid parameter ${field.key}: ${field.description}`);
   }
 }

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  bifurcationAngles, cellMorphology, checkSwc, parseSwc, radialCableLength, resolveRadialGrid, shollCrossings, terminalPathLengths,
+  bifurcationAngles, cellMorphology, checkSwc, cohortCompartments, compartmentName, parseSwc, radialCableLength, resolveRadialGrid, shollCrossings, terminalPathLengths,
   parameterSchemas, type AnalysisTable,
 } from "./index.ts";
 
@@ -14,7 +14,7 @@ const fork = parseSwc([
 
 test("defaults both radial grids to 10 µm steps beyond the selected cable extent", () => {
   const tree = parseSwc("1 6 0 0 0 1 -1\n2 6 20 0 0 1 1\n3 2 80 0 0 1 1");
-  const options = { compartmentCode: 6 };
+  const options = { compartmentCodes: [6] };
   const sholl = shollCrossings(tree, "grid", options);
   assert.deepEqual(sholl.parameters.radiiUm, [10, 20, 30]);
   assert.deepEqual(sholl.rows.map(row => row.crossing_count), [1, 0, 0]);
@@ -81,11 +81,46 @@ test("clips shell lengths, including both pieces of a chord", () => {
 
 test("measures true terminal paths across type changes, excluding a soma attachment", () => {
   const morphology = parseSwc("1 1 0 0 0 1 -1\n2 3 5 0 0 1 1\n3 3 8 0 0 1 2\n4 4 8 4 0 1 3");
-  const result = terminalPathLengths(morphology, "typed", { compartmentCode: 4 });
+  const result = terminalPathLengths(morphology, "typed", { compartmentCodes: [4] });
   assert.deepEqual(result.rows.map(row => [row.tip_node_id, row.path_length_um]), [[4, 7]]);
-  assert.deepEqual(terminalPathLengths(morphology, "typed", { compartmentCode: 3 }).rows, []);
+  assert.deepEqual(terminalPathLengths(morphology, "typed", { compartmentCodes: [3] }).rows, []);
   assert.deepEqual(terminalPathLengths(fork, "rooted").rows.map(row => row.path_length_um), [1, 2]);
+  assert.deepEqual(result.rows.map(row => row.compartment), ["Apical"]);
   checkContract(result);
+});
+
+test("measures each compartment as if the others were absent", () => {
+  // Basal: 2 → 3, which forks into 4 and 5. The axon 6 leaves basal point 2 and forks into 7 and 8. Apical: 9.
+  const tree = parseSwc([
+    "1 1 0 0 0 5 -1", "2 3 10 0 0 1 1", "3 3 20 0 0 1 2", "4 3 30 0 0 1 3", "5 3 20 10 0 1 3",
+    "6 2 10 -10 0 1 2", "7 2 10 -20 0 1 6", "8 2 10 -10 9 1 6", "9 4 0 50 0 1 1", "10 4 0 90 0 1 9",
+  ].join("\n"));
+  const compartments = cohortCompartments([tree]);
+  assert.deepEqual(compartments.map(compartmentName), ["All", "Axon", "Basal", "Apical", "Dendrites"]);
+  const rows = compartments.map(compartmentCodes => cellMorphology(tree, "parts", { compartmentCodes }).rows[0]);
+  const values = (column: string) => rows.map(row => row[column]);
+  // The axon is one primary process with its own orders. Its start is a fork only in the whole cell.
+  assert.deepEqual(values("primary_process_count"), [2, 1, 1, 1, 2]);
+  assert.deepEqual(values("branch_point_count"), [3, 1, 1, 0, 1]);
+  assert.deepEqual(values("first_order_process_count"), [2, 2, 2, 0, 2]);
+  assert.deepEqual(values("tip_count"), [5, 2, 2, 1, 3]);
+  assert.deepEqual(values("cable_length_um"), [99, 29, 30, 40, 70]);
+  assert.deepEqual(values("extent_x_um"), [30, 10, 30, 0, 30]);
+  const count = (table: AnalysisTable) => table.rows.length;
+  assert.deepEqual(compartments.map(compartmentCodes => count(bifurcationAngles(tree, "parts", { compartmentCodes }))), [3, 1, 1, 0, 1]);
+  assert.deepEqual(compartments.map(compartmentCodes => count(terminalPathLengths(tree, "parts", { compartmentCodes }))), [5, 2, 2, 1, 3]);
+  const crossings = compartments.map(compartmentCodes =>
+    shollCrossings(tree, "parts", { radiiUm: [15, 25, 60], compartmentCodes }).rows.map(row => Number(row.crossing_count)));
+  assert.deepEqual(crossings[0], crossings[1].map((value, index) => value + crossings[4][index]));
+  assert.deepEqual(crossings[4], crossings[2].map((value, index) => value + crossings[3][index]));
+  checkContract(cellMorphology(tree, "parts", { compartmentCodes: [2] }));
+  assert.throws(() => cellMorphology(tree, "bad", { compartmentCodes: [4, 3] }), /compartmentCodes/);
+  assert.throws(() => cellMorphology(tree, "bad", { compartmentCodes: [2.5] }), /compartmentCodes/);
+});
+
+test("a cohort with one neurite type is only measured whole", () => {
+  assert.deepEqual(cohortCompartments([chord, fork]), [null]);
+  assert.deepEqual(cohortCompartments([chord, parseSwc("1 1 0 0 0 1 -1\n2 2 9 0 0 1 1")]), [null, [2], [6]]);
 });
 
 test("distinguishes local and remote angles and skips forks inside the soma zone", () => {
