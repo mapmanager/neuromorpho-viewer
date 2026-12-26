@@ -21,6 +21,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Checkout MapManager Web Components
+        uses: actions/checkout@v4
+        with:
+          repository: mapmanager/mapmanager-web-components
+          ref: main
+          path: .mwc
+
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -33,11 +40,18 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Build NicePool Custom Element
+        working-directory: .mwc
+        run: |
+          npm ci
+          npm run build:element --workspace @mapmanager/nicepool
+
       - name: Build
         run: npm run build
         env:
           # Project Pages URL: https://mapmanager.github.io/neuromorpho-viewer/
           VITE_BASE: /neuromorpho-viewer/
+          NICEPOOL_ROOT: ${{ github.workspace }}/.mwc
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

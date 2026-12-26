@@ -12,6 +12,19 @@ const fork = parseSwc([
   "1 6 0 0 0 1 -1", "2 6 1 0 0 1 1", "3 6 0 1 0 1 1", "4 6 1 1 0 1 2",
 ].join("\n"));
 
+test("defaults both radial grids to 10 µm steps beyond the selected cable extent", () => {
+  const tree = parseSwc("1 6 0 0 0 1 -1\n2 6 20 0 0 1 1\n3 2 80 0 0 1 1");
+  const options = { compartmentCode: 6 };
+  const sholl = shollCrossings(tree, "grid", options);
+  assert.deepEqual(sholl.parameters.radiiUm, [10, 20, 30]);
+  assert.deepEqual(sholl.rows.map(row => row.crossing_count), [1, 0, 0]);
+  const shell = radialCableLength(tree, "grid", options);
+  assert.deepEqual(shell.parameters.shellEdgesUm, [0, 10, 20, 30]);
+  shell.rows.forEach((row, index) => {
+    assert.ok(Math.abs(Number(row.cable_length_um) - [10, 10, 0][index]) < 1e-12);
+  });
+});
+
 function checkContract(result: AnalysisTable) {
   const names = result.columns.map(column => column.name);
   assert.equal(new Set(names).size, names.length);

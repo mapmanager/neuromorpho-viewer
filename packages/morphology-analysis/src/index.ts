@@ -29,15 +29,28 @@ function radialInput(morphology: Morphology, options: RadialOptions) {
   return { segments, code, center, centerSource: options.centerUm ? "explicit" : "swc_root" };
 }
 
+// End beyond the farthest included endpoint and bound the grid size for extreme extents.
+function defaultRadialGrid(segments: ReturnType<typeof radialInput>["segments"]): number[] {
+  let extent = 0;
+  for (const { start, end } of segments) extent = Math.max(extent, norm(start), norm(end));
+  const step = Math.max(10, Math.ceil(extent / 10_000) * 10);
+  const count = Math.floor(extent / step) + 1;
+  if (!Number.isFinite(step) || !Number.isFinite(count * step)) {
+    throw new RangeError("Cable extent is too large to generate an automatic radial grid.");
+  }
+  return Array.from({ length: count }, (_, index) => (index + 1) * step);
+}
+
 /**
  * Count exact centerline crossings at positive radii.
  * A shared SWC node counts once when selected incident cable occupies both sides.
+ * Omit the radii to generate a grid from the selected cable extent.
  * @throws If options violate the Sholl parameter schema.
  */
-export function shollCrossings(morphology: Morphology, cellId: string, options: ShollOptions): AnalysisTable {
+export function shollCrossings(morphology: Morphology, cellId: string, options: ShollOptions = {}): AnalysisTable {
   validateOptions("sholl_crossings", options);
   const { segments, code, center, centerSource } = radialInput(morphology, options);
-  const radii = [...options.radiiUm];
+  const radii = options.radiiUm ? [...options.radiiUm] : defaultRadialGrid(segments);
   const observations = radii.map(radius => {
     let count = 0;
     const sides = new Map<number, number>();
@@ -62,13 +75,14 @@ export function shollCrossings(morphology: Morphology, cellId: string, options: 
 }
 
 /**
- * Measure centerline cable length in half-open shells bounded by explicit radii.
+ * Measure centerline cable length in half-open shells bounded by supplied or automatic radii.
+ * Automatic shells start at zero and cover the selected cable extent.
  * @throws If options violate the shell parameter schema.
  */
-export function radialCableLength(morphology: Morphology, cellId: string, options: ShellOptions): AnalysisTable {
+export function radialCableLength(morphology: Morphology, cellId: string, options: ShellOptions = {}): AnalysisTable {
   validateOptions("radial_cable_length", options);
   const { segments, code, center, centerSource } = radialInput(morphology, options);
-  const bounds = [...options.shellEdgesUm];
+  const bounds = options.shellEdgesUm ? [...options.shellEdgesUm] : [0, ...defaultRadialGrid(segments)];
   const lengths = bounds.slice(1).map(() => 0);
   for (const segment of segments) {
     const cuts = bounds.flatMap(radius => interiorCrossings(segment, radius, 0));

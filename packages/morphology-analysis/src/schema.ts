@@ -12,14 +12,14 @@ export interface RadialOptions {
 
 /** Settings for exact 3D Sholl crossings. */
 export interface ShollOptions extends RadialOptions {
-  /** Strictly increasing positive radii in µm. */
-  radiiUm: readonly number[];
+  /** Strictly increasing positive radii in µm. Omit for an automatic grid. */
+  radiiUm?: readonly number[] | null;
 }
 
 /** Settings for clipped radial-shell cable lengths. */
 export interface ShellOptions extends RadialOptions {
-  /** Strictly increasing nonnegative shell boundaries in µm. */
-  shellEdgesUm: readonly number[];
+  /** Strictly increasing nonnegative shell boundaries in µm. Omit for automatic shells. */
+  shellEdgesUm?: readonly number[] | null;
 }
 
 /** Settings for anatomical terminal path lengths. */
@@ -62,18 +62,20 @@ const compartment = {
 } as const;
 
 /** Parameter schema version stored with effective settings. */
-export const PARAMETER_SCHEMA_VERSION = 1;
+export const PARAMETER_SCHEMA_VERSION = 2;
 
 /** Ordered editable inputs keyed by analysis table ID. */
 export const parameterSchemas = {
   sholl_crossings: [
-    { key: "radiiUm", type: "number[]", label: "Sholl radii", description: "Radii at which to count crossings.",
-      units: "µm", required: true, minItems: 1, exclusiveMinimum: 0, strictlyIncreasing: true },
+    { key: "radiiUm", type: "number[]", label: "Sholl radii",
+      description: "Leave blank for 10 µm steps through the cable extent (wider for very large extents).",
+      units: "µm", required: false, default: null, minItems: 1, exclusiveMinimum: 0, strictlyIncreasing: true },
     center, compartment,
   ],
   radial_cable_length: [
-    { key: "shellEdgesUm", type: "number[]", label: "Shell boundaries", description: "Edges of successive radial shells.",
-      units: "µm", required: true, minItems: 2, minimum: 0, strictlyIncreasing: true },
+    { key: "shellEdgesUm", type: "number[]", label: "Shell boundaries",
+      description: "Leave blank for 10 µm shells from zero through the cable extent (wider for very large extents).",
+      units: "µm", required: false, default: null, minItems: 2, minimum: 0, strictlyIncreasing: true },
     center, compartment,
   ],
   terminal_path_lengths: [
@@ -114,7 +116,7 @@ export interface Diagnostic {
 export interface AnalysisTable {
   readonly table_id: TableId;
   readonly schema_version: 1;
-  readonly parameter_schema_version: 1;
+  readonly parameter_schema_version: typeof PARAMETER_SCHEMA_VERSION;
   readonly algorithm_version: string;
   readonly cell_id: string;
   readonly row_grain: string;

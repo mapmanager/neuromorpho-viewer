@@ -3,6 +3,7 @@ import {
   bifurcationAngles, parameterSchemas, parseSwc, radialCableLength, shollCrossings, terminalPathLengths,
   type AnalysisTable, type ParameterSchema, type Point, type TableId,
 } from "../../packages/morphology-analysis/src/index.ts";
+import { mountShollPlot } from "./sholl-plot.ts";
 
 type Scope = "selected" | "cohort";
 type CellInput = { id: number; name: string; text: string };
@@ -60,11 +61,11 @@ function readAnalysis(id: TableId, form: HTMLFormElement) {
   // Capture all parameter values before a batch starts.
   switch (id) {
     case "sholl_crossings": {
-      const options = { ...radial(), radiiUm: numbers("radiiUm") };
+      const options = { ...radial(), radiiUm: input("radiiUm").value.trim() ? numbers("radiiUm") : null };
       return (cell: CellInput) => shollCrossings(parseSwc(cell.text), String(cell.id), options);
     }
     case "radial_cable_length": {
-      const options = { ...radial(), shellEdgesUm: numbers("shellEdgesUm") };
+      const options = { ...radial(), shellEdgesUm: input("shellEdgesUm").value.trim() ? numbers("shellEdgesUm") : null };
       return (cell: CellInput) => radialCableLength(parseSwc(cell.text), String(cell.id), options);
     }
     case "terminal_path_lengths": {
@@ -99,6 +100,7 @@ export function mountAnalysis(
   const summary = get("analysis-result-summary");
   const parameters = get("analysis-parameters");
   const tableContainer = get("analysis-table-scroll");
+  const showShollPlot = mountShollPlot(get("sholl-plot"));
   const runsByPmid = new Map<string, Map<string, Run>>();
   const buttons: HTMLButtonElement[] = [];
   let running = false;
@@ -110,8 +112,12 @@ export function mountAnalysis(
   function renderCell(): void {
     const run = selectedRun();
     const cell = run?.cells.find(item => String(item.id) === cellSelector.value);
-    if (!run || !cell) return;
+    if (!run || !cell) {
+      showShollPlot(null);
+      return;
+    }
     const { table } = cell;
+    showShollPlot(run.cells.length === 1 && table.table_id === "sholl_crossings" ? table : null);
     const columns = table.columns.filter(column => column.show_in_gui && column.name !== "cell_id");
     const limit = 25;
     summary.textContent = `${run.cells.length} SWC(s) · ${table.rows.length} rows for this SWC · ${table.row_grain}`

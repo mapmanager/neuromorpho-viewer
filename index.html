@@ -223,6 +223,7 @@
       #analysis-results select { width: 100%; }
       #analysis-forms .hint { font-size: 0.75rem; }
       #analysis-table-scroll { overflow: auto; }
+      #sholl-plot nice-pool { display: block; height: 34rem; }
       #analysis-table-scroll th,
       #analysis-table-scroll td { white-space: nowrap; padding: 0.25rem 0.4rem; }
       #sidebar-divider { grid-column: 3; }
@@ -703,6 +704,7 @@
           <label>Result <select id="analysis-result"></select></label>
           <label>SWC <select id="analysis-cell"></select></label>
           <p id="analysis-result-summary"></p>
+          <div id="sholl-plot" hidden></div>
           <details>
             <summary>Effective parameters</summary>
             <pre id="analysis-parameters"></pre>
