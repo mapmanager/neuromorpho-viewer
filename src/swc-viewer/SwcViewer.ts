@@ -761,6 +761,7 @@ export class SwcViewer {
 
   private animate = (): void => {
     this.rafId = requestAnimationFrame(this.animate);
+    if (!this.container.clientWidth || !this.container.clientHeight) return;
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
     if (this.scalebarVisible && this.parsed) this.updateScalebar();

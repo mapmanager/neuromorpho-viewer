@@ -21,3 +21,5 @@ export {
   type SwcQaReport,
   type SwcViewerOptions,
 } from "./types.ts";
+
+export { SwcGrid, type SwcGridPlacement } from "./SwcGrid.ts";

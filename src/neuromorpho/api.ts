@@ -104,17 +104,31 @@ export async function fetchNeuronsByPmid(
   url.searchParams.set("q", `${API_PMID_FIELD}:${trimmed}`);
   url.searchParams.set("size", String(size));
 
-  const response = await fetch(url, {
-    signal: options.signal,
-    headers: { Accept: "application/json" },
-  });
-  if (!response.ok) {
-    throw new Error(`NeuroMorpho select failed: HTTP ${response.status}`);
+  const neurons = new Map<number, NeuroMorphoNeuron>();
+  let firstPage: NeuroMorphoSelectResponse["page"];
+  let pageIndex = 0;
+  let pageCount = 1;
+  while (pageIndex < pageCount) {
+    url.searchParams.set("page", String(pageIndex));
+    const response = await fetch(url, {
+      signal: options.signal,
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) {
+      throw new Error(`NeuroMorpho select failed: HTTP ${response.status} (page ${pageIndex + 1})`);
+    }
+    const data = (await response.json()) as NeuroMorphoSelectResponse;
+    if (pageIndex === 0) {
+      firstPage = data.page;
+      const pageSize = firstPage?.size || size;
+      pageCount = firstPage?.totalPages ?? Math.ceil((firstPage?.totalElements ?? 0) / pageSize);
+    }
+    for (const neuron of data._embedded?.neuronResources ?? []) {
+      neurons.set(neuron.neuron_id, neuron);
+    }
+    pageIndex += 1;
   }
-
-  const data = (await response.json()) as NeuroMorphoSelectResponse;
-  const neurons = data._embedded?.neuronResources ?? [];
-  return { neurons, page: data.page };
+  return { neurons: [...neurons.values()], page: firstPage };
 }
 
 /** Download one standardized `.CNG.swc` text for a neuron resource. */
