@@ -1,6 +1,6 @@
 # Similar software
 
-Other tools for looking at, measuring or tracing neurons. This is a short survey,
+Other tools for visualizing, measuring or tracing neurons. This is a short survey,
 last checked in December 2026, not a complete list. None of these projects is
 affiliated with this one.
 

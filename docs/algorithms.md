@@ -2,7 +2,7 @@
 
 How each measurement is made. Every section starts with the idea in plain
 language, followed by the details for anyone who needs to reproduce or compare
-results.
+results. Pictures show how the viewer first plots each table. Click one to enlarge it.
 
 All analyses treat a cell as a skeleton: straight lines joining the points in the
 SWC file. They measure positions and lengths in 3D. Branch thickness is not used.
@@ -61,6 +61,8 @@ Hull measurements do not, because hulls overlap.
 
 ## Branching
 
+[![The Per cell table, plotted as Branch points, Second-order processes, Branch points per primary and 2D hull area by species](images/branching.jpg){ align=right width=300 }](images/branching.jpg)
+
 **The idea.** Count how many branches leave the cell body, and how often they
 split. More forks mean a more complex cell.
 
@@ -78,6 +80,8 @@ split. More forks mean a more complex cell.
     definition before comparing numbers.
 
 ## Size and convex hull
+
+[![The Per cell table with the Convex hull preset: hull volume, hull area, sphericity and cable density by species](images/convex-hull.jpg){ align=right width=300 }](images/convex-hull.jpg)
 
 **The idea.** Imagine shrink-wrapping the cell. The wrapping is its **convex
 hull**, and its volume estimates how much tissue the cell reaches into. A cell can
@@ -126,6 +130,8 @@ Published 2D hull areas may leave out the axon. To compare with one, choose
 
 ## Sholl analysis
 
+[![The Sholl table, plotted as mean crossings at each radius for the whole cell, apical dendrites, axon and basal dendrites](images/sholl.jpg){ align=right width=300 }](images/sholl.jpg)
+
 **The idea.** Draw larger and larger spheres around the soma and count how many
 branches cross each one. The result shows where a cell is most branched and how far
 it reaches.
@@ -149,6 +155,8 @@ flattened images can differ from these 3D counts.
 
 ## Radial cable length
 
+[![The Radial cable table, plotted as mean cable length in each shell for each compartment](images/radial-cable.jpg){ align=right width=300 }](images/radial-cable.jpg)
+
 **The idea.** Sholl counts crossings. This measures how much cable lies between
 one sphere and the next, which shows where most of the cell's length is.
 
@@ -161,6 +169,8 @@ one sphere and the next, which shows where most of the cell's length is.
 - Adding all the shells for a cell gives its total cable length.
 
 ## Tip path length
+
+[![The Tips table, plotted as path length by species](images/tips.jpg){ align=right width=300 }](images/tips.jpg)
 
 **The idea.** How far does a signal travel along the branch between the soma and an
 ending? This follows the branch's path, so it is longer than the straight-line
@@ -176,6 +186,8 @@ distance for a winding branch.
   cell table.
 
 ## Fork angles
+
+[![The Angles table, plotted as local angle by species](images/angles.jpg){ align=right width=300 }](images/angles.jpg)
 
 **The idea.** When a branch splits in two, how wide is the split? The local angle
 describes the split itself, and the remote angle describes where the two branches
@@ -195,16 +207,35 @@ end up.
 
 ## Averages and statistics
 
+Sholl and Radial cable open as lines. Each point is the mean of all plotted cells at
+that distance, and the bar is its standard error (SE). A cell that does not reach a
+distance counts as zero there. A cell whose file has no axon is left out of the axon
+line, so lines can average different numbers of cells.
+
 The plots can show means and spread, but the viewer does not run statistical tests.
 See the note about [independent rows](analysis-tables.md#analysis-tables) before
 testing tip or angle data elsewhere.
 
 ## Checking the results
 
-The analysis code has automated tests on small cells with known answers. The Per
-cell table has also been [recalculated in Python](development.md#compare-with-python)
-for 136 neurons and 17 microglia, and by compartment for 14 cortical neurons. The
-columns compared agreed.
+The analysis code has automated tests on small cells with known answers. We also
+compare it with [NeuroM](https://github.com/openbraininstitute/NeuroM), an
+established Python library, using NeuroM's own functions. The figure shows all 150
+cells from two papers, PMIDs `39576005` and `32463356`. Points on the line agree.
 
-The code is open source, with notes for developers in the
-[analysis package](https://github.com/mapmanager/neuromorpho-viewer/tree/main/packages/morphology-analysis).
+![Eight measurements from this package plotted against NeuroM 4.0.6, all on the line of equality](images/neurom-comparison.png)
+
+Counts are identical. The tiny differences elsewhere come from NeuroM storing
+positions with fewer digits.
+
+- NeuroM has no [soma zone](#the-soma), so it was set to 0 for this comparison.
+- Sholl spheres used the same center in both.
+- Tips and forks were matched by sorting the values within each cell, not one by one.
+- Only whole cells were compared, not compartments.
+
+Hull measurements were checked separately, by recalculating the Per cell table with
+SciPy for 136 neurons and 17 microglia, and by compartment for 14 cortical neurons.
+**Radial cable** is not compared with other software: neither NeuroM nor
+[NAVis](https://navis-org.github.io/navis/stable/) cuts cable exactly at each sphere.
+
+You can [run both checks yourself](development.md#compare-with-python).

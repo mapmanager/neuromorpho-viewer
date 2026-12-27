@@ -8,9 +8,10 @@ import {
   fetchMorphometryById,
   fetchNeuronsByPmid,
   formatMorphometry,
-  neuronTableColumns,
   neuronListLabel,
 } from "../neuromorpho/api.ts";
+import { CHOLINERGIC_COLUMN } from "../neuromorpho/cholinergic.ts";
+import { neuronTableColumns } from "../neuromorpho/columns.ts";
 import type { NeuroMorphoNeuron } from "../neuromorpho/types.ts";
 import { COMPARTMENT_LABELS, SwcGrid, SwcViewer, type SwcDisplay } from "../swc-viewer/index.ts";
 import { mountAnalysis, type Collection } from "./analysis.ts";
@@ -269,7 +270,7 @@ function isLocal(): boolean {
 
 /** Catalog columns of the open collection. */
 function tableColumns(): ReturnType<typeof neuronTableColumns> {
-  return neuronTableColumns(collection?.pmid ?? null);
+  return neuronTableColumns(collection ? collection.pmid : "");
 }
 
 function sortedNeurons(): NeuroMorphoNeuron[] {
@@ -646,7 +647,7 @@ const gallerySwcs = new Map<number, { text: string; check: string }>();
 let metadataAbort: AbortController | undefined;
 function galleryTileLabel(neuron: NeuroMorphoNeuron): string {
   const values = tableColumns()
-    .filter(column => column.key === "species" || column.key === "cholinergic")
+    .filter(column => column.key === "species" || column.key === CHOLINERGIC_COLUMN)
     .map(column => column.value(neuron).trim())
     .filter(value => value && value !== "—");
   return values.join(" | ") || neuron.neuron_name;

@@ -24,6 +24,18 @@ means the measurement cannot be made for that cell.
     from the same cell are not independent samples. Average them within each cell
     before you compare groups statistically.
 
+## Download or copy
+
+After a run, **Results** in the Analysis panel lists the five tables.
+
+- **Download all** saves a zip file with every table as CSV. It also holds
+  `files.csv`, with each file's soma, warnings or why it was skipped, and
+  `settings.json`.
+- **CSV** saves one table, and **Copy** copies it to paste into a spreadsheet.
+
+These hold every cell and compartment, whatever the plots show. They belong to the run
+chosen in the **Run** list above the plots. `cell_id` is the cell's `neuron_id`.
+
 ## Compartments
 
 Some files label the axon, basal dendrites and apical dendrites separately. Each
@@ -32,13 +44,12 @@ from the **Compartment** list above the plots.
 
 | Compartment | What it covers |
 |---|---|
-| Each compartment | Every separate part, side by side in one plot. |
+| Each compartment | Every separate part in one plot. Sholl and Radial cable also show **All**. |
 | Axon, Basal, Apical | One part. Basal and apical are the two kinds of dendrite. Other labels in the file, such as Custom, are listed too. |
 | Dendrites | Basal and apical together. |
 | All | Every branch, whatever its label. |
 
-- Plots open on **Each compartment**. Sholl and Radial cable average the cells of a
-  cohort, so they show one compartment at a time and open on **Dendrites**.
+- Plots open on **Each compartment**.
 - A cell has no rows for a part its file lacks. The file cannot show whether that
   part was absent or just not traced.
 - If every branch in a collection has the same label, there is nothing to separate
@@ -105,12 +116,16 @@ One row for each cell and each distance from the soma. See
 | Sholl crossings | `crossing_count` | None | Number of times branches cross a sphere of that radius. |
 | Compartment | `compartment` | None | [Part of the cell](#compartments) the row describes. |
 
-For a cohort, the plot opens on the **mean across cells** at each radius. All cells
-in a run share the same radii, so a small cell counts as zero beyond its reach. To
-view every cell, open the plot controls and set **Data level** to **Source rows**.
-That also lets you color by species or folder.
+The plot shows the **mean across cells** at each radius, with its
+[standard error](algorithms.md#averages-and-statistics). There is one line for each
+compartment, or for each species or folder if there are no compartments. All cells in
+a run share the same radii, so a small cell counts as zero beyond its reach.
 
-![Mean Sholl crossings at each radius, for the Ch+ cells of PMID 39576005](images/sholl.jpg)
+- Click a name in the legend to hide or show its line.
+- To see the plotted means as a table, open the tables panel below the plot and
+  choose **Aggregate**. Each line has its own columns.
+- To draw one line per cell, open the plot controls and set **Group** to
+  **Neuron name**. Clicking a line then selects that cell.
 
 ## Radial cable
 
@@ -124,7 +139,7 @@ around the soma. See [how cable is divided](algorithms.md#radial-cable-length).
 | Cable length | `cable_length_um` | µm | Total length of branches inside the shell. |
 | Compartment | `compartment` | None | [Part of the cell](#compartments) the row describes. |
 
-The plot opens on the mean across cells, as for Sholl.
+The plot shows the mean across cells, as for Sholl.
 
 ## Tips
 

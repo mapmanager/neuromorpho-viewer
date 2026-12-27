@@ -1,4 +1,9 @@
-"""Fetch NeuroMorpho.Org metadata and standardized .CNG.swc files for PMID 39576005."""
+"""Fetch NeuroMorpho.Org metadata and standardized .CNG.swc files for one paper.
+
+    uv run fetch_neuromorpho.py [PMID]
+
+Without a PMID, fetches the example paper, 39576005. Files go to nmo_<PMID>/.
+"""
 
 from __future__ import annotations
 
@@ -18,7 +23,6 @@ API_PMID_FIELD = "reference_pmid"
 DOI = "10.1002/cne.70001"
 EXPECTED_COUNT = 136
 BASE = "https://neuromorpho.org"
-OUT_DIR = Path(__file__).resolve().parent / f"nmo_{PMID}"
 TIMEOUT = 60
 
 
@@ -68,13 +72,13 @@ def _has_pmid(neuron: dict[str, Any]) -> bool:
     return PMID in str(value).replace(" ", "")
 
 
-def _fetch_by_pmid(session: requests.Session) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    data = _get_json(
-        session,
-        "/api/neuron/select",
-        {"q": f"{API_PMID_FIELD}:{PMID}", "size": 200},
-    )
-    return _neurons(data), data
+def _fetch_by_pmid(session: requests.Session, pmid: str) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    query = {"q": f"{API_PMID_FIELD}:{pmid}", "size": 200}
+    data = _get_json(session, "/api/neuron/select", query)
+    neurons = _neurons(data)
+    for page in range(1, data.get("page", {}).get("totalPages", 1)):
+        neurons += _neurons(_get_json(session, "/api/neuron/select", {**query, "page": page}))
+    return neurons, data
 
 
 def _fetch_fallback(session: requests.Session) -> list[dict[str, Any]]:
@@ -119,13 +123,17 @@ def _download_swc(session: requests.Session, neuron: dict[str, Any], out: Path) 
 
 
 def main() -> int:
-    out = OUT_DIR
-    out.mkdir(parents=True, exist_ok=True)
+    pmid = sys.argv[1] if len(sys.argv) > 1 else PMID
+    if len(sys.argv) > 2 or not pmid.isdigit():
+        print("Usage: uv run fetch_neuromorpho.py [PMID]", file=sys.stderr)
+        return 1
+    is_example = pmid == PMID
+    out = Path(__file__).resolve().parent / f"nmo_{pmid}"
     session = _session()
 
-    neurons, data = _fetch_by_pmid(session)
+    neurons, data = _fetch_by_pmid(session, pmid)
     source = API_PMID_FIELD
-    if not neurons:
+    if not neurons and is_example:
         print(
             f"{API_PMID_FIELD}:{PMID} returned 0 neurons; trying DOI/archive fallback",
             file=sys.stderr,
@@ -135,13 +143,14 @@ def main() -> int:
         data = {}
 
     if not neurons:
-        print(f"No neurons found for PMID {PMID}", file=sys.stderr)
+        print(f"No neurons found for PMID {pmid}", file=sys.stderr)
         return 1
 
+    out.mkdir(parents=True, exist_ok=True)
     (out / "metadata.json").write_text(json.dumps(neurons, indent=2) + "\n", encoding="utf-8")
     print(f"source={source} returned={len(neurons)} page={data.get('page')}")
     print(f"wrote {out / 'metadata.json'}")
-    if len(neurons) != EXPECTED_COUNT:
+    if is_example and len(neurons) != EXPECTED_COUNT:
         print(
             f"warning: expected {EXPECTED_COUNT} neurons, got {len(neurons)}",
             file=sys.stderr,

@@ -1,5 +1,6 @@
 /** Analysis panel: check SWC files, run every analysis, and choose which run and table to plot. */
 import { parameterSchemas, type SomaKind, type TableId } from "../../packages/morphology-analysis/src/index.ts";
+import { mountAnalysisExport } from "./analysis-export.ts";
 import { compartmentChoices, mountAnalysisResults, openingFilter } from "./analysis-results.ts";
 import {
   analyzeCells, checkCells, errorMessage,
@@ -109,6 +110,7 @@ export function mountAnalysis(host: AnalysisHost): AnalysisPanel {
   const results = mountAnalysisResults(get("nicepool-result"), {
     selectedNeuron: host.selectedNeuron, onSelect: host.selectNeuron,
   });
+  const exporter = mountAnalysisExport(tableLabels);
   /** Run list per collection. Unsaved runs are keyed by source, so a new run replaces the last one. */
   const entriesByCollection = new Map<string, Map<string, RunEntry>>();
   /** Box plots need several cells, so a single cell opens on its Sholl profile. */
@@ -160,6 +162,7 @@ export function mountAnalysis(host: AnalysisHost): AnalysisPanel {
     compartmentRow.hidden = true;
     if (entry && !entry.run) {
       results.show(null);
+      exporter.show(null);
       tableSelect.replaceChildren();
       note.textContent = "Opening saved run…";
       try {
@@ -171,6 +174,7 @@ export function mountAnalysis(host: AnalysisHost): AnalysisPanel {
       if (selectedEntry() !== entry) return;
     }
     const run = entry?.run;
+    exporter.show(run ?? null);
     if (!run) {
       note.textContent = "";
       results.show(null);

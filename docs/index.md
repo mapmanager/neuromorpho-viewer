@@ -1,14 +1,14 @@
 # Neuron Morphology Viewer
 
+[![The viewer with a gallery of neurons and linked box plots](images/overview.jpg){ align=right width=360 }](images/overview.jpg)
+
 Visualize, measure and compare neuron reconstructions in your web browser. There is
 nothing to install and no account to create.
 
-[Open the viewer](https://mapmanager.github.io/neuromorpho-viewer/){ .md-button .md-button--primary }
-[View the code on GitHub](https://github.com/mapmanager/neuromorpho-viewer){ .md-button }
+[:lucide-external-link:{ .lucide } Open the viewer](https://mapmanager.github.io/neuromorpho-viewer/){ .md-button .md-button--primary }
+[:fontawesome-brands-github: View the code on GitHub](https://github.com/mapmanager/neuromorpho-viewer){ .md-button }
 
-[![The viewer with a gallery of neurons and linked box plots](images/overview.jpg){ width="420" }](images/overview.jpg)
-
-## Who it is for
+## Who it is for { .beside-picture }
 
 Anyone who works with neuron reconstructions, also called tracings, and wants
 answers without writing code. Glia work too. For example:
@@ -54,6 +54,8 @@ subfolders. Your files are read in your browser and are never uploaded.
 
 ### Measure and plot
 
+[![The Analysis panel after a run, with buttons to download and copy each table](images/analysis-panel.jpg){ align=right width=280 }](images/analysis-panel.jpg)
+
 1. Open the **Analysis** panel and choose the selected cell or the full cohort.
    A paper's full cohort needs all its cells loaded first.
 2. Press **Run all analyses**.
@@ -61,11 +63,12 @@ subfolders. Your files are read in your browser and are never uploaded.
    choose which [compartment](analysis-tables.md#compartments) to plot. Click a
    point to view that cell in 3D.
 
-![The Analysis panel with its two settings](images/analysis-panel.jpg)
+4. Under **Results** in the Analysis panel, download or copy the
+   [tables](analysis-tables.md#download-or-copy).
 
 **Save** keeps a run from a paper in your browser, so you can reopen it later.
 Clearing your browser's data also deletes saved runs. Runs on your own files are
-not saved.
+not saved, so download their results.
 
 ## What you can measure
 
