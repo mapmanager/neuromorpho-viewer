@@ -1,2 +1,12 @@
 /* Keep column names in one piece. */
 .md-typeset td code { white-space: nowrap; }
+/* Smaller buttons on the home page. */
+.md-typeset .md-button { margin-bottom: 0.5em; padding: 0.3em 1em; font-size: 0.65rem; }
+/* Pictures sit to the right of the text, and never beside the next section. */
+.md-typeset h2 { clear: both; }
+.md-typeset h2.beside-picture { clear: none; }
+/* Lucide icons are outlines. */
+.md-typeset .lucide svg { fill: none; }
+@media (max-width: 44rem) {
+  .md-typeset img[align="right"] { float: none; width: 100%; margin: 0 0 1em; }
+}

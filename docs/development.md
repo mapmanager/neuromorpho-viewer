@@ -79,30 +79,64 @@ describing how to use it from other code.
   [001261](https://dandiarchive.org/dandiset/001261). The viewer does not link them
   to the cells.
 
-## Compare with Python
+## Analyze a folder without the viewer
 
-One small script checks the TypeScript results against an independent calculation in
-Python. It recalculates the Per cell table with NumPy and SciPy, and prints the
-largest difference in each column.
-
-It is `packages/morphology-analysis/compare_with_scipy.py`. First download some
-cells, then run it on their folder:
-
-```bash
-uv run fetch_neuromorpho.py
-uv run packages/morphology-analysis/compare_with_scipy.py nmo_39576005
-```
-
-The first command downloads the 136 cells of PMID `39576005` into `nmo_39576005/`.
-On those cells every compared column agrees to within rounding error. The comparison
-covers each [compartment](analysis-tables.md#compartments) as well as the whole cell.
-It is a check, not part of the build, and does not yet cover the other four tables.
-
-A second check runs all the radial, tip and angle analyses on the same cells and
-tests them against known totals:
+A small command-line tool measures every SWC file in a folder and its subfolders. It
+gives the same results as the viewer, as CSV files for Python, R or a spreadsheet.
+Build it once, then run it:
 
 ```bash
 npm run build --prefix packages/morphology-analysis
+node packages/morphology-analysis/dist/cli.js my-cells --out results
+```
+
+| File | What it holds |
+|---|---|
+| `cell_morphology.csv`, `sholl_crossings.csv`, `radial_cable_length.csv`, `terminal_path_lengths.csv`, `bifurcation_angles.csv` | The five [analysis tables](analysis-tables.md). `cell_id` is the file's path inside the folder. |
+| `files.csv` | One row per file: how it writes its soma, its warnings, or why it was skipped. |
+| `settings.json` | The settings and algorithm version used. |
+
+`--radial-step` and `--soma-zone` change the [settings](algorithms.md#the-soma), in µm.
+Running it again replaces the files in the results folder.
+
+To download a paper's cells from NeuroMorpho.Org into `nmo_<PMID>/`:
+
+```bash
+uv run fetch_neuromorpho.py 32463356
+```
+
+## Compare with Python
+
+Two optional scripts check the TypeScript results against Python. Neither is part of
+the build, so rerun them when an analysis changes. First download the cells of two
+papers and build the package:
+
+```bash
+uv run fetch_neuromorpho.py 39576005
+uv run fetch_neuromorpho.py 32463356
+npm run build --prefix packages/morphology-analysis
+```
+
+**NeuroM.** Compares eight measurements from four tables with NeuroM's own functions,
+and redraws the figure in [Checking the results](algorithms.md#checking-the-results).
+It takes about a minute, and fails without redrawing if anything disagrees:
+
+```bash
+uv run packages/morphology-analysis/compare_with_neurom.py nmo_39576005 nmo_32463356
+```
+
+**SciPy.** Recalculates the Per cell table, including the hulls and each
+[compartment](analysis-tables.md#compartments), and prints the largest difference in
+each column:
+
+```bash
+uv run packages/morphology-analysis/compare_with_scipy.py nmo_39576005
+```
+
+A third check, in JavaScript, runs the radial, tip and angle analyses on the example
+paper and tests them against known totals:
+
+```bash
 npm run verify:rolemage --prefix packages/morphology-analysis -- "$PWD/nmo_39576005"
 ```
 

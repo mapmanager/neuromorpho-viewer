@@ -16,13 +16,28 @@ directory. The verifier resolves the built package through its public export.
 See the [roadmap](../../docs/roadmap-morphology-analysis.md) for download
 details, comparison conventions and planned metric coverage.
 
-`compare_with_scipy.py` recalculates the per-cell table with NumPy and SciPy and
-reports the largest difference in each column. It is optional and outside the
-build:
+Two optional checks compare the results with Python, outside the build.
+`compare_with_neurom.py` uses NeuroM's own functions for cable length, branch
+points, tips, Sholl, tip paths and fork angles. `compare_with_scipy.py`
+recalculates the per-cell table, including the hulls:
 
 ```sh
+uv run packages/morphology-analysis/compare_with_neurom.py /path/to/swcs
 uv run packages/morphology-analysis/compare_with_scipy.py /path/to/swcs
 ```
+
+## Command line
+
+Measure a folder of SWC files, including subfolders, and write one CSV file per
+table. Build the package first:
+
+```sh
+node packages/morphology-analysis/dist/cli.js /path/to/swcs --out results
+```
+
+`--radial-step` and `--soma-zone` set the two settings, in µm. `files.csv` lists
+each file's soma, warnings, or why it was skipped, and `settings.json` keeps the
+settings and algorithm version. The CSV files leave out `row_id`.
 
 ## Public API
 
@@ -46,6 +61,11 @@ const tips = terminalPathLengths(tree, cellId);
 const forks = bifurcationAngles(tree, cellId, { somaZoneUm: 5 });
 const editableShollInputs = parameterSchemas.sholl_crossings;
 ```
+
+To measure a group, pass the text of every file to `analyzeCohort(inputs, settings)`.
+It skips and reports unreadable files, shares one radial grid across cells, and
+measures each compartment. `cohortFiles` turns the result into CSV files.
+The command-line tool and the viewer use both.
 
 Each table carries its column descriptions and presentation hints, row grain,
 stable row IDs, effective parameters, parameter schema version, and algorithm

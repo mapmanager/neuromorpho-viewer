@@ -20,18 +20,19 @@ Act as a **senior developer**:
 | Path | Role |
 |---|---|
 | `src/swc-viewer/` | Reusable Three.js SWC renderer (product library) |
-| `src/neuromorpho/` | NeuroMorpho.org HTTP helpers + catalog column config |
+| `src/neuromorpho/` | NeuroMorpho.org HTTP helpers. `columns.ts` names and labels the catalog columns for the table and plots |
 | `src/demo/main.ts` | Demo shell: PMID fetch, table, wires API ↔ viewer |
-| `src/demo/analysis-run.ts` | Checks files and runs all analyses. No DOM access |
+| `src/demo/analysis-run.ts` | Describes catalog cells and runs the package on them. No DOM access |
 | `src/demo/analysis.ts` | Analysis panel, settings, Run and Table lists |
 | `src/demo/analysis-results.ts` | NicePool adapter, starting plots, selection link |
+| `src/demo/analysis-export.ts` | Results block: download and copy tables. The files come from the package (`src/export.ts`) |
 | `src/demo/example.ts`, `example-build.ts` | Ready-made example. The Vite build analyzes the cells stored in `examples/` |
 | `src/demo/local-swcs.ts` | Lists local SWC files as catalog entries |
 | `src/demo/saved-runs.ts` | Saved runs in IndexedDB. Loading never converts older runs |
-| `packages/morphology-analysis/` | Headless analysis. See its README and `docs/roadmap-morphology-analysis.md` |
+| `packages/morphology-analysis/` | Headless analysis, group runs (`src/cohort.ts`) and command-line tool (`src/cli.ts`). See its README and `docs/roadmap-morphology-analysis.md` |
 | `index.html` | Demo layout/CSS only |
 | `docs/`, `mkdocs.yml` | User docs (MkDocs). Update `docs/analysis-tables.md` when table columns change |
-| `fetch_neuromorpho.py` | Optional offline batch SWC fetch (Python) |
+| `fetch_neuromorpho.py` | Optional offline batch SWC fetch for one PMID (Python) |
 
 Do not invent modules or cross-import NeuroMorpho types into `swc-viewer/`.
 

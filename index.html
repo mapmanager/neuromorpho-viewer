@@ -231,6 +231,14 @@
       #analysis-result-note:empty,
       #saved-run-status:empty { display: none; }
       #analysis-settings .hint { font-size: 0.75rem; }
+      #analysis-export { margin: 0.8rem 0; padding: 0.1rem 0.6rem 0.5rem; border: 1px solid var(--border); border-radius: 4px; }
+      #analysis-export h3 { margin-top: 0.4rem; }
+      #analysis-export p { margin: 0.3rem 0; font-size: 0.75rem; }
+      #analysis-export button { padding: 0.1rem 0.35rem; font-size: 0.75rem; }
+      #export-tables { width: 100%; margin: 0.4rem 0; border-collapse: collapse; font-size: 0.75rem; }
+      #export-tables th { font-weight: normal; text-align: left; }
+      #export-tables td { padding: 0.1rem 0 0.1rem 0.4rem; text-align: right; white-space: nowrap; }
+      #export-status:empty { display: none; }
       #analysis-warnings { max-height: 14rem; margin: 0.4rem 0; padding-left: 1rem; overflow: auto; font-size: 0.75rem; }
       #analysis-warnings button {
         padding: 0;
@@ -704,6 +712,14 @@
             <button id="run-analyses" type="button">Run all analyses</button>
           </div>
           <p id="analysis-status" role="status"></p>
+          <section id="analysis-export" aria-labelledby="analysis-export-title" hidden>
+            <h3 id="analysis-export-title">Results</h3>
+            <p id="export-run"></p>
+            <button id="export-all" type="button">Download all (.zip)</button>
+            <table id="export-tables"></table>
+            <p class="hint">All cells and compartments, whatever the plots show.</p>
+            <p id="export-status" role="status"></p>
+          </section>
           <div id="analysis-check" hidden>
             <p id="analysis-check-summary"></p>
             <ul id="analysis-warnings"></ul>
