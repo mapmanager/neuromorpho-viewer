@@ -2,10 +2,11 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
+import { FIELD_OF_VIEW, fitDistance, framingOf, type Framing } from "./framing.ts";
 import { buildNeuronSceneGroup } from "./geometry.ts";
 import { OptionsPanel } from "./OptionsPanel.ts";
 import { parseSwc } from "./parseSwc.ts";
-import { DEFAULT_COMPARTMENT_COLORS, type RenderMode, type SwcDisplay, type SwcQaReport } from "./types.ts";
+import { DEFAULT_COMPARTMENT_COLORS, type RenderMode, type SwcGridDisplay, type SwcQaReport } from "./types.ts";
 
 /** Grid placement and independent offsets in CSS pixels and SWC micrometers. */
 export interface SwcGridPlacement {
@@ -25,9 +26,16 @@ interface Tile {
   scene: THREE.Scene;
   placement: SwcGridPlacement;
   parsed?: ReturnType<typeof parseSwc>;
+  /** Set with `parsed`. */
+  framing?: Framing;
   model?: ReturnType<typeof buildNeuronSceneGroup>;
   mode: RenderMode;
   hidden: Set<number>;
+}
+
+/** Radius to show in a tile, in micrometers. An offset tracing needs more room. */
+function tileRadius({ framing, placement: { micrometers } }: Tile): number {
+  return framing ? framing.radius + Math.hypot(micrometers?.x ?? 0, micrometers?.y ?? 0) : 0;
 }
 
 /** Responsive gallery with independent cameras and a nullable selection. */
@@ -35,7 +43,9 @@ export class SwcGrid {
   private readonly renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
   private readonly background = new THREE.Color(0x0f172a);
   /** Shared by all tiles, and used for tiles added later. */
-  private display: SwcDisplay = { renderMode: "lines", lineWidthPx: 2, scalebarVisible: false };
+  private display: SwcGridDisplay = { renderMode: "lines", lineWidthPx: 2, scalebarVisible: false, sameScale: false };
+  /** Largest radius among the loaded tiles, in micrometers. Sets the shared scale. */
+  private largestRadius = 0;
   private optionsPanel: OptionsPanel | undefined;
   private readonly tiles = new Map<string, Tile>();
   private selected: string | null = null;
@@ -92,7 +102,7 @@ export class SwcGrid {
     const scale = document.createElement("span");
     Object.assign(scale.style, { display: this.display.scalebarVisible ? "inline-block" : "none", position: "relative", borderBottom: "2px solid currentColor" });
     element.append(scale);
-    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 20000);
+    const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, 20000);
     camera.position.z = 300;
     surface.addEventListener("pointerdown", () => this.selectFromInput(id), { capture: true });
     surface.addEventListener("dblclick", () => {
@@ -146,15 +156,16 @@ export class SwcGrid {
   }
 
   /** Return how the gallery is drawn, to restore it in another gallery with {@link setDisplay}. */
-  getDisplay(): SwcDisplay { return { ...this.display }; }
+  getDisplay(): SwcGridDisplay { return { ...this.display }; }
 
   /**
    * Change how every tile is drawn, including tiles added later.
+   * Changing `sameScale` keeps the viewing angles and resets the zoom.
    * @param changes - Settings to change. Others stay as they are.
    * @throws If the line width is nonfinite or nonpositive.
    */
-  setDisplay(changes: Partial<SwcDisplay>): void {
-    const { renderMode, lineWidthPx, scalebarVisible } = changes;
+  setDisplay(changes: Partial<SwcGridDisplay>): void {
+    const { renderMode, lineWidthPx, scalebarVisible, sameScale } = changes;
     if (lineWidthPx !== undefined) this.setLineWidth(lineWidthPx);
     if (renderMode !== undefined) {
       this.display.renderMode = renderMode;
@@ -163,6 +174,10 @@ export class SwcGrid {
     if (scalebarVisible !== undefined) {
       this.display.scalebarVisible = scalebarVisible;
       for (const id of this.tiles.keys()) this.setScalebarVisible(id, scalebarVisible);
+    }
+    if (sameScale !== undefined && sameScale !== this.display.sameScale) {
+      this.display.sameScale = sameScale;
+      this.fitAll();
     }
     this.syncOptions();
   }
@@ -176,6 +191,7 @@ export class SwcGrid {
       setRenderMode: renderMode => this.setDisplay({ renderMode }),
       setLineWidth: lineWidthPx => this.setDisplay({ lineWidthPx }),
       setScalebarVisible: scalebarVisible => this.setDisplay({ scalebarVisible }),
+      setSameScale: sameScale => this.setDisplay({ sameScale }),
       resetView: () => this.resetAllViews(),
     });
     this.syncOptions();
@@ -219,6 +235,8 @@ export class SwcGrid {
     if (!parsed.nodes.size) throw new Error("SWC contains no valid nodes");
     this.release(tile);
     tile.parsed = parsed;
+    tile.framing = framingOf(parsed.nodes.values());
+    this.updateLargestRadius();
     tile.message.textContent = "";
     this.resetView(id);
     this.syncOptions();
@@ -276,7 +294,7 @@ export class SwcGrid {
     this.invalidate();
   }
 
-  /** Fit a tile while preserving the current viewing angle. */
+  /** Fit a tile, or show it at the shared scale, while preserving the current viewing angle. */
   fit(id: string): void { this.frameTile(this.tile(id), false); }
 
   /** Restore the initial viewing angle and fit. */
@@ -293,6 +311,7 @@ export class SwcGrid {
     tile.controls.dispose();
     tile.element.remove();
     this.tiles.delete(id);
+    this.updateLargestRadius();
     this.invalidate();
   }
 
@@ -314,21 +333,22 @@ export class SwcGrid {
     return tile;
   }
 
+  private fitAll(): void { for (const id of this.tiles.keys()) this.fit(id); }
+
+  /** Follow the largest loaded tracing. The shared scale changes only when that size does. */
+  private updateLargestRadius(): void {
+    const largest = Math.max(0, ...[...this.tiles.values()].map(tileRadius));
+    if (largest === this.largestRadius) return;
+    this.largestRadius = largest;
+    if (this.display.sameScale) this.fitAll();
+  }
+
   private frameTile(tile: Tile, reset: boolean): void {
-    if (!tile.parsed) return;
-    const bounds = new THREE.Box3();
-    const point = new THREE.Vector3();
-    for (const { x, y, z, r } of tile.parsed.nodes.values()) {
-      bounds.expandByPoint(point.set(x - r, y - r, z - r));
-      bounds.expandByPoint(point.set(x + r, y + r, z + r));
-    }
-    const center = bounds.getCenter(new THREE.Vector3());
-    const radius = Math.max(bounds.getSize(point).length() / 2, 10);
-    const offset = tile.placement.micrometers;
+    if (!tile.framing) return;
+    const { center } = tile.framing;
     const aspect = Math.max(tile.surface.clientWidth, 1) / Math.max(tile.surface.clientHeight, 1);
-    const halfAngle = Math.atan(Math.tan(Math.PI / 8) * Math.min(aspect, 1));
-    const distance = 1.15 * (radius + Math.hypot(offset?.x ?? 0, offset?.y ?? 0)) / Math.sin(halfAngle);
-    const direction = reset ? point.set(0, 0, 1) : point.copy(tile.camera.position).sub(tile.controls.target).normalize();
+    const distance = fitDistance(this.display.sameScale ? this.largestRadius : tileRadius(tile), aspect);
+    const direction = reset ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3().copy(tile.camera.position).sub(tile.controls.target).normalize();
     tile.controls.target.copy(center);
     tile.camera.position.copy(center).addScaledVector(direction, distance);
     tile.camera.far = Math.max(distance * 20, 5000);
@@ -396,7 +416,7 @@ export class SwcGrid {
       this.renderer.setScissor(left, height - bottom, right - left, bottom - top);
       this.renderer.render(tile.scene, tile.camera);
       if (tile.scale.style.display !== "none") {
-        const umPerPixel = 2 * Math.tan(Math.PI / 8) * tile.camera.position.distanceTo(tile.controls.target) / rect.height;
+        const umPerPixel = 2 * Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW / 2)) * tile.camera.position.distanceTo(tile.controls.target) / rect.height;
         const length = Number((umPerPixel * 80).toPrecision(1));
         tile.scale.style.width = `${length / umPerPixel}px`;
         tile.scale.textContent = `${length} µm`;

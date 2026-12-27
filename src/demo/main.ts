@@ -13,7 +13,7 @@ import {
 import { CHOLINERGIC_COLUMN } from "../neuromorpho/cholinergic.ts";
 import { neuronTableColumns } from "../neuromorpho/columns.ts";
 import type { NeuroMorphoNeuron } from "../neuromorpho/types.ts";
-import { COMPARTMENT_LABELS, SwcGrid, SwcViewer, type SwcDisplay } from "../swc-viewer/index.ts";
+import { COMPARTMENT_LABELS, SwcGrid, SwcViewer, type SwcGridDisplay } from "../swc-viewer/index.ts";
 import { mountAnalysis, type Collection } from "./analysis.ts";
 import { readLocalSwcs } from "./local-swcs.ts";
 import { catalogCell, errorMessage } from "./analysis-run.ts";
@@ -640,7 +640,7 @@ const galleryScroll = requireEl<HTMLElement>("#gallery-scroll");
 const galleryHost = requireEl<HTMLDivElement>("#swc-gallery");
 type GalleryState = "queued" | "loading" | "loaded" | "failed";
 /** Gallery options, kept when another collection is opened. */
-let galleryDisplay: Partial<SwcDisplay> = {};
+let galleryDisplay: Partial<SwcGridDisplay> = {};
 let galleryRun: AbortController | undefined;
 const galleryStates = new Map<number, GalleryState>();
 const gallerySwcs = new Map<number, { text: string; check: string }>();

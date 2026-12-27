@@ -1,10 +1,10 @@
 /**
  * Options button and dropdown shared by {@link SwcViewer} and {@link SwcGrid}: render
- * mode, line width, scale bar, reset, and optional screenshots. It holds no display state.
+ * mode, line width, scale bar, reset, and optional shared scale and screenshots. It holds no display state.
  */
 
 import { COMPARTMENT_LABELS } from "./types.ts";
-import type { RenderMode, SwcDisplay } from "./types.ts";
+import type { RenderMode, SwcDisplay, SwcGridDisplay } from "./types.ts";
 
 /** What the controls do. The owner calls {@link OptionsPanel.sync} after each change. */
 export interface OptionsPanelActions {
@@ -12,6 +12,8 @@ export interface OptionsPanelActions {
   setLineWidth: (px: number) => void;
   setScalebarVisible: (visible: boolean) => void;
   resetView: () => void;
+  /** Adds the Same scale checkbox when given. */
+  setSameScale?: (sameScale: boolean) => void;
   /** Adds the screenshot buttons when given. */
   capturePng?: () => Promise<Blob>;
 }
@@ -27,6 +29,7 @@ export class OptionsPanel {
   private readonly lines: HTMLInputElement;
   private readonly lineWidth: HTMLInputElement;
   private readonly scalebar: HTMLInputElement;
+  private readonly sameScale: HTMLInputElement;
   private readonly legend: HTMLElement;
   private readonly status: HTMLElement;
   private hasTypes = false;
@@ -41,7 +44,7 @@ export class OptionsPanel {
    * @param actions - What the controls do.
    */
   constructor(container: HTMLElement, actions: OptionsPanelActions) {
-    const { capturePng } = actions;
+    const { capturePng, setSameScale } = actions;
     const root = document.createElement("div");
     root.className = "swc-viewer-chrome";
     Object.assign(root.style, {
@@ -155,6 +158,16 @@ export class OptionsPanel {
     scalebarText.textContent = "Scale bar (µm)";
     scaleRow.append(scalebar, scalebarText);
 
+    const sameScaleRow = document.createElement("label");
+    styleChromeRow(sameScaleRow);
+    sameScaleRow.style.cursor = "pointer";
+    sameScaleRow.title = "Show every cell at the scale that fits the largest one, to compare their sizes.";
+    const sameScale = document.createElement("input");
+    sameScale.type = "checkbox";
+    const sameScaleText = document.createElement("span");
+    sameScaleText.textContent = "Same scale";
+    sameScaleRow.append(sameScale, sameScaleText);
+
     const shotRow = chromeRow();
     const shotLabel = document.createElement("span");
     shotLabel.textContent = "Screenshot";
@@ -188,7 +201,7 @@ export class OptionsPanel {
       color: "#93c5fd",
     } as CSSStyleDeclaration);
 
-    panel.append(panelHeader, modeRow, lineRow, scaleRow, ...(capturePng ? [shotRow] : []), legend, status);
+    panel.append(panelHeader, modeRow, lineRow, scaleRow, ...(setSameScale ? [sameScaleRow] : []), ...(capturePng ? [shotRow] : []), legend, status);
     root.append(optionsBtn, panel);
     container.appendChild(root);
 
@@ -199,6 +212,7 @@ export class OptionsPanel {
     this.lines = linesRadio.input;
     this.lineWidth = lineWidth;
     this.scalebar = scalebar;
+    this.sameScale = sameScale;
     this.legend = legend;
     this.status = status;
 
@@ -227,6 +241,7 @@ export class OptionsPanel {
     scalebar.addEventListener("change", () => {
       actions.setScalebarVisible(scalebar.checked);
     });
+    sameScale.addEventListener("change", () => setSameScale?.(sameScale.checked));
     resetViewBtn.addEventListener("click", () => {
       actions.resetView();
       this.setStatus(this.hasTypes ? "View reset." : "Load an SWC first.");
@@ -241,16 +256,17 @@ export class OptionsPanel {
 
   /**
    * Show the current display state.
-   * @param display - Render mode, line width and scale bar.
+   * @param display - Render mode, line width and scale bar, and the shared scale of a gallery.
    * @param types - SWC type codes present, for the color legend.
    * @param colors - Hex color of each type.
    */
-  sync(display: SwcDisplay, types: readonly number[], colors: Readonly<Record<number, number>>): void {
+  sync(display: SwcDisplay & Partial<SwcGridDisplay>, types: readonly number[], colors: Readonly<Record<number, number>>): void {
     this.tubes.checked = display.renderMode === "tubes";
     this.lines.checked = display.renderMode === "lines";
     this.lineWidth.value = String(Math.round(display.lineWidthPx));
     this.lineWidth.disabled = display.renderMode !== "lines";
     this.scalebar.checked = display.scalebarVisible;
+    this.sameScale.checked = display.sameScale ?? false;
     this.hasTypes = types.length > 0;
     this.showLegend(types, colors);
   }

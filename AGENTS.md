@@ -43,7 +43,7 @@ Do not invent modules or cross-import NeuroMorpho types into `swc-viewer/`.
 3. SWC text → `SwcViewer.loadSwcText` → parse → mesh → fit camera.
 4. The Options panel (`OptionsPanel.ts`, shared by `SwcViewer` and `SwcGrid`)
    controls tubes/lines, line width, scale bar and reset view. In the gallery
-   it changes every tile. Only `SwcViewer` offers screenshots. Double-click the canvas also
+   it changes every tile and adds **Same scale**. Only `SwcViewer` offers screenshots. Double-click the canvas also
    calls `fitCamera` (same as Reset view). Dismiss Options via toggle,
    Close, or Esc (no click-away — table/catalog clicks must keep Options
    open across SWC swaps). Display state and Options open/closed are

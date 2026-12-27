@@ -79,6 +79,12 @@ export interface SwcDisplay {
   scalebarVisible: boolean;
 }
 
+/** How a gallery of tracings is drawn. */
+export interface SwcGridDisplay extends SwcDisplay {
+  /** Show every tile at the scale that fits the largest tracing, instead of fitting each to its tile. */
+  sameScale: boolean;
+}
+
 /**
  * Construction options for {@link SwcViewer}.
  *

@@ -233,9 +233,19 @@ positions with fewer digits.
 - Tips and forks were matched by sorting the values within each cell, not one by one.
 - Only whole cells were compared, not compartments.
 
+We also compared the same 150 cells with
+[NAVis](https://navis-org.github.io/navis/) 2.0.0, a separate Python library with its
+own code for these measurements. All 6,142 Sholl counts are identical, and cable
+length, tips, forks and tip path lengths agree once two differences in definition are
+allowed for:
+
+- NAVis counts soma points as part of the tree, which adds up to 2% to cable length
+  and up to two tips per cell. This package leaves the soma out.
+- NAVis does not count a fork at the very first point of a file. This package does.
+
 Hull measurements were checked separately, by recalculating the Per cell table with
 SciPy for 136 neurons and 17 microglia, and by compartment for 14 cortical neurons.
 **Radial cable** is not compared with other software: neither NeuroM nor
-[NAVis](https://navis-org.github.io/navis/stable/) cuts cable exactly at each sphere.
+NAVis cuts cable exactly at each sphere.
 
-You can [run both checks yourself](development.md#compare-with-python).
+You can [run the NeuroM and SciPy checks yourself](development.md#compare-with-python).

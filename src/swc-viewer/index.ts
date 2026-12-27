@@ -18,6 +18,7 @@ export {
   type SwcDisplay,
   type SomaProxy,
   type SwcEdge,
+  type SwcGridDisplay,
   type SwcNode,
   type SwcQaReport,
   type SwcViewerOptions,

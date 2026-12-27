@@ -38,6 +38,8 @@ Click a point in a plot to find that cell in the gallery.
    `25980955` or `32463356`.
 3. Click a row to view that cell in 3D, or press **Load all cells** to view
    them all. **Single** and **Gallery** switch between the two views.
+   Each cell fills its tile. To compare sizes, turn on **Same scale** in the
+   gallery's options.
 
 This works for papers whose cells are in
 [NeuroMorpho.Org](https://neuromorpho.org/), a public archive of neuron
