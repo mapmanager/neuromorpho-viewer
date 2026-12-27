@@ -30,6 +30,7 @@ Act as a **senior developer**:
 | `src/demo/local-swcs.ts` | Lists local SWC files as catalog entries |
 | `src/demo/saved-runs.ts` | Saved runs in IndexedDB. Loading never converts older runs |
 | `packages/morphology-analysis/` | Headless analysis, group runs (`src/cohort.ts`) and command-line tool (`src/cli.ts`). See its README and `docs/roadmap-morphology-analysis.md` |
+| `packages/morphology-analysis/validation/` | Comparison with NeuroM and NAVis (Python, optional). Its README has the recipe. Results go to `tmp/`, which git ignores |
 | `index.html` | Demo layout/CSS only |
 | `docs/`, `mkdocs.yml` | User docs (MkDocs). Update `docs/analysis-tables.md` when table columns change |
 | `fetch_neuromorpho.py` | Optional offline batch SWC fetch for one PMID (Python) |

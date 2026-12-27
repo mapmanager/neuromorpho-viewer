@@ -99,7 +99,7 @@ node packages/morphology-analysis/dist/cli.js my-cells --out results
 `--radial-step` and `--soma-zone` change the [settings](algorithms.md#the-soma), in µm.
 Running it again replaces the files in the results folder.
 
-To download a paper's cells from NeuroMorpho.Org into `nmo_<PMID>/`:
+To download a paper's cells from NeuroMorpho.Org into `tmp/nmo_<PMID>/`:
 
 ```bash
 uv run fetch_neuromorpho.py 32463356
@@ -107,37 +107,46 @@ uv run fetch_neuromorpho.py 32463356
 
 ## Compare with Python
 
-Two optional scripts check the TypeScript results against Python. Neither is part of
-the build, so rerun them when an analysis changes. First download the cells of two
-papers and build the package:
+Optional scripts check the TypeScript results against Python. None is part of the
+build, so rerun them when an analysis changes. Build the package first:
 
 ```bash
-uv run fetch_neuromorpho.py 39576005
-uv run fetch_neuromorpho.py 32463356
 npm run build --prefix packages/morphology-analysis
 ```
 
-**NeuroM.** Compares eight measurements from four tables with NeuroM's own functions,
-and redraws the figure in [Checking the results](algorithms.md#checking-the-results).
-It takes about a minute, and fails without redrawing if anything disagrees:
+**NeuroM and NAVis.** Compares eight measurements with each library's own functions and
+redraws the figure in [Validation](validation.md). Missing cells are downloaded, and it
+takes about a minute. Add `--draft` to both commands for a quick look at fewer cells:
 
 ```bash
-uv run packages/morphology-analysis/compare_with_neurom.py nmo_39576005 nmo_32463356
+uv run packages/morphology-analysis/validation/compare.py
+uv run packages/morphology-analysis/validation/plot.py
 ```
+
+To check a different paper, give its PMID. The values and figure go to
+`tmp/validation/pmid_<PMID>/`:
+
+```bash
+uv run packages/morphology-analysis/validation/compare.py --pmid 31905212
+uv run packages/morphology-analysis/validation/plot.py --pmid 31905212
+```
+
+The [validation README](https://github.com/mapmanager/neuromorpho-viewer/blob/main/packages/morphology-analysis/validation/README.md)
+covers every option and how to read the output.
 
 **SciPy.** Recalculates the Per cell table, including the hulls and each
 [compartment](analysis-tables.md#compartments), and prints the largest difference in
 each column:
 
 ```bash
-uv run packages/morphology-analysis/compare_with_scipy.py nmo_39576005
+uv run packages/morphology-analysis/compare_with_scipy.py tmp/nmo_39576005
 ```
 
 A third check, in JavaScript, runs the radial, tip and angle analyses on the example
 paper and tests them against known totals:
 
 ```bash
-npm run verify:rolemage --prefix packages/morphology-analysis -- "$PWD/nmo_39576005"
+npm run verify:rolemage --prefix packages/morphology-analysis -- "$PWD/tmp/nmo_39576005"
 ```
 
 ## Work on these docs

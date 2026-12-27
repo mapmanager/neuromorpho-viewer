@@ -1,6 +1,6 @@
 /**
  * Pack a folder made by fetch_neuromorpho.py into the one file the example is built from.
- * Usage: node examples/pack.mjs nmo_39576005
+ * Usage: node examples/pack.mjs tmp/nmo_39576005
  */
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";

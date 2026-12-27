@@ -218,34 +218,5 @@ testing tip or angle data elsewhere.
 
 ## Checking the results
 
-The analysis code has automated tests on small cells with known answers. We also
-compare it with [NeuroM](https://github.com/openbraininstitute/NeuroM), an
-established Python library, using NeuroM's own functions. The figure shows all 150
-cells from two papers, PMIDs `39576005` and `32463356`. Points on the line agree.
-
-![Eight measurements from this package plotted against NeuroM 4.0.6, all on the line of equality](images/neurom-comparison.png)
-
-Counts are identical. The tiny differences elsewhere come from NeuroM storing
-positions with fewer digits.
-
-- NeuroM has no [soma zone](#the-soma), so it was set to 0 for this comparison.
-- Sholl spheres used the same center in both.
-- Tips and forks were matched by sorting the values within each cell, not one by one.
-- Only whole cells were compared, not compartments.
-
-We also compared the same 150 cells with
-[NAVis](https://navis-org.github.io/navis/) 2.0.0, a separate Python library with its
-own code for these measurements. All 6,142 Sholl counts are identical, and cable
-length, tips, forks and tip path lengths agree once two differences in definition are
-allowed for:
-
-- NAVis counts soma points as part of the tree, which adds up to 2% to cable length
-  and up to two tips per cell. This package leaves the soma out.
-- NAVis does not count a fork at the very first point of a file. This package does.
-
-Hull measurements were checked separately, by recalculating the Per cell table with
-SciPy for 136 neurons and 17 microglia, and by compartment for 14 cortical neurons.
-**Radial cable** is not compared with other software: neither NeuroM nor
-NAVis cuts cable exactly at each sphere.
-
-You can [run the NeuroM and SciPy checks yourself](development.md#compare-with-python).
+The measurements match two established Python libraries, NeuroM and NAVis, on 742 cells.
+See [Validation](validation.md) for the figure, the small differences and their reasons.

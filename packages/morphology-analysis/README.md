@@ -17,12 +17,11 @@ See the [roadmap](../../docs/roadmap-morphology-analysis.md) for download
 details, comparison conventions and planned metric coverage.
 
 Two optional checks compare the results with Python, outside the build.
-`compare_with_neurom.py` uses NeuroM's own functions for cable length, branch
-points, tips, Sholl, tip paths and fork angles. `compare_with_scipy.py`
-recalculates the per-cell table, including the hulls:
+[`validation/`](validation/README.md) compares eight measurements with NeuroM and NAVis,
+for the reference papers or any other PMID. `compare_with_scipy.py` recalculates the
+per-cell table, including the hulls:
 
 ```sh
-uv run packages/morphology-analysis/compare_with_neurom.py /path/to/swcs
 uv run packages/morphology-analysis/compare_with_scipy.py /path/to/swcs
 ```
 

@@ -11,6 +11,7 @@ nav:
   - Home: index.md
   - Analysis tables: analysis-tables.md
   - Algorithms: algorithms.md
+  - Validation: validation.md
   - SWC file format: swc-format.md
   - Similar software: similar-software.md
   - Development: development.md

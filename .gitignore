@@ -4,6 +4,6 @@ dist/
 __pycache__/
 *.pyc
 .DS_Store
-nmo_*/
+/tmp/
 test-results/
 playwright-report/

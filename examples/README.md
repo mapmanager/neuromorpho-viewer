@@ -9,7 +9,7 @@ To download and pack them again:
 
 ```bash
 uv run fetch_neuromorpho.py
-node examples/pack.mjs nmo_39576005
+node examples/pack.mjs tmp/nmo_39576005
 ```
 
 ## Credit

@@ -2,7 +2,7 @@
 
     uv run fetch_neuromorpho.py [PMID]
 
-Without a PMID, fetches the example paper, 39576005. Files go to nmo_<PMID>/.
+Without a PMID, fetches the example paper, 39576005. Files go to tmp/nmo_<PMID>/, which git ignores.
 """
 
 from __future__ import annotations
@@ -128,7 +128,7 @@ def main() -> int:
         print("Usage: uv run fetch_neuromorpho.py [PMID]", file=sys.stderr)
         return 1
     is_example = pmid == PMID
-    out = Path(__file__).resolve().parent / f"nmo_{pmid}"
+    out = Path(__file__).resolve().parent / "tmp" / f"nmo_{pmid}"
     session = _session()
 
     neurons, data = _fetch_by_pmid(session, pmid)
