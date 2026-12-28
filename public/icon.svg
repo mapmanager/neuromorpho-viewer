@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Colors match the viewer: soma, neurite and axon. The drawing stays inside the center circle that every system shows. -->
+  <rect width="512" height="512" rx="112" fill="#0f172a"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#38bdf8" stroke-width="22" d="M250 320C262 360 300 372 312 430"/>
+    <g stroke="#eab308">
+      <path stroke-width="36" d="M244 290C250 240 268 214 270 168"/>
+      <path stroke-width="28" d="M270 168C264 134 238 118 230 82M270 168C290 140 322 134 344 106"/>
+      <path stroke-width="26" d="M260 226C300 214 336 222 372 188M250 214C214 196 180 200 148 160"/>
+      <path stroke-width="30" d="M226 312C184 306 150 296 100 304M230 322C204 348 190 372 180 412M274 312C318 306 340 322 368 334"/>
+      <path stroke-width="24" d="M168 300C140 322 126 338 112 360M368 334C392 330 408 316 430 300M368 334C382 350 386 366 388 384"/>
+    </g>
+  </g>
+  <path fill="#f59e0b" d="M246 222C272 262 316 296 308 330C298 368 204 368 194 330C188 296 224 262 246 222Z"/>
+</svg>
