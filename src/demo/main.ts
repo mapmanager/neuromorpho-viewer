@@ -18,6 +18,7 @@ import { mountAnalysis, type Collection } from "./analysis.ts";
 import { readLocalSwcs } from "./local-swcs.ts";
 import { catalogCell, errorMessage } from "./analysis-run.ts";
 import { fetchExample } from "./example.ts";
+import { startTour } from "./tour.ts";
 import { checkSwc, parseSwc } from "../../packages/morphology-analysis/src/index.ts";
 
 function requireEl<T extends Element>(selector: string): T {
@@ -176,6 +177,7 @@ function syncShareUrl(): void {
     if (collection?.pmid && value) url.searchParams.set(key, value);
     else url.searchParams.delete(key);
   }
+  url.searchParams.delete("tour"); // Reloading or sharing the page should not start it again.
   if (url.href !== window.location.href) history.replaceState(null, "", url);
 }
 
@@ -965,7 +967,10 @@ if (sharedExample || (sharedPmid && /^\d+$/.test(sharedPmid))) {
   openLeftPanel(panel ? `${panel}-panel` : null);
   const neuron = Number(sharedState.get("neuron"));
   if (sharedExample) {
-    void openExample(neuron);
+    void openExample(neuron).then(() => {
+      if (sharedState.get("tour") !== "1" || !isExample) return;
+      return startTour(panel => panel === "pooled-plots" ? openPlots(true) : openLeftPanel(panel));
+    }).catch(error => setStatus(`The tour is unavailable: ${errorMessage(error)}`, true));
   } else {
     pmidInput.value = sharedPmid!;
     openPlots(sharedState.get("plots") === "1");

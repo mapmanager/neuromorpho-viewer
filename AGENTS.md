@@ -27,13 +27,14 @@ Act as a **senior developer**:
 | `src/demo/analysis-results.ts` | NicePool adapter, starting plots, selection link |
 | `src/demo/analysis-export.ts` | Results block: download and copy tables. The files come from the package (`src/export.ts`) |
 | `src/demo/example.ts`, `example-build.ts` | Ready-made example. The Vite build analyzes the cells stored in `examples/` |
+| `src/demo/tour.ts` | Steps of the guided tour, shown with `driver.js`. Review them when a button, panel or its purpose changes |
 | `src/demo/build-info.ts` | Version and commits shown in the Info panel. The Vite build fills them in, with the version from `CHANGELOG.md` |
 | `src/demo/local-swcs.ts` | Lists local SWC files as catalog entries |
 | `src/demo/saved-runs.ts` | Saved runs in IndexedDB. Loading never converts older runs |
 | `packages/morphology-analysis/` | Headless analysis, group runs (`src/cohort.ts`) and command-line tool (`src/cli.ts`). See its README and `docs/roadmap-morphology-analysis.md` |
 | `packages/morphology-analysis/validation/` | Comparison with NeuroM and NAVis (Python, optional). Its README has the recipe. Results go to `tmp/`, which git ignores |
 | `index.html` | Demo layout/CSS only |
-| `docs/`, `mkdocs.yml` | User docs (MkDocs). Update `docs/analysis-tables.md` when table columns change |
+| `docs/`, `mkdocs.yml` | User docs (MkDocs). Update `docs/analysis-tables.md` when table or downloaded columns change. The tour says what a part of the page is, the docs say how and why |
 | `fetch_neuromorpho.py` | Optional offline batch SWC fetch for one PMID (Python) |
 
 Do not invent modules or cross-import NeuroMorpho types into `swc-viewer/`.

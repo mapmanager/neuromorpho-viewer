@@ -358,6 +358,33 @@
       /* Covers the empty catalog and viewer, but not the status line. */
       #viewer-footer { grid-row: 4; }
       #start-screen { grid-area: 1 / 1 / 4 / 2; z-index: 5; background: var(--bg); }
+      /* Guided tour, in the page's colors. */
+      .driver-popover.tour {
+        max-width: 320px;
+        font-family: inherit;
+        color: var(--fg);
+        background: var(--bg-elevated);
+        border: 1px solid var(--border-strong);
+      }
+      .tour .driver-popover-title { font-size: 1.05rem; }
+      .tour .driver-popover-description { font-size: 0.93rem; }
+      .tour .driver-popover-description a { color: var(--link); }
+      .tour .driver-popover-description ul { margin: 0.4rem 0; padding-left: 1.1rem; }
+      .tour :is(.driver-popover-progress-text, .driver-popover-close-btn) { color: var(--fg-muted); }
+      .tour .driver-popover-close-btn:is(:hover, :focus-visible) { color: var(--fg); }
+      .tour .driver-popover-footer button {
+        padding: 0.25rem 0.6rem;
+        font-size: 0.85rem;
+        color: var(--fg);
+        background: var(--btn-bg);
+        border-color: var(--border-strong);
+      }
+      .tour .driver-popover-footer button:is(:hover, :focus-visible) { border-color: var(--link); }
+      .tour .driver-popover-footer .driver-popover-next-btn { color: var(--bg); background: var(--link); border-color: var(--link); }
+      .tour .driver-popover-arrow-side-left { border-left-color: var(--border-strong); }
+      .tour .driver-popover-arrow-side-right { border-right-color: var(--border-strong); }
+      .tour .driver-popover-arrow-side-top { border-top-color: var(--border-strong); }
+      .tour .driver-popover-arrow-side-bottom { border-bottom-color: var(--border-strong); }
       #gallery-options {
         grid-area: 3 / 1;
         position: relative;
@@ -605,7 +632,7 @@
   <body>
     <header id="app-banner">
       <h1>Neuron Morphology Viewer</h1>
-      <div class="row">
+      <div id="load-cells" class="row">
         <label id="pmid-label" for="pmid">PMID</label>
         <input id="pmid" type="text" value="39576005" inputmode="numeric" />
         <button id="fetch-pmid" type="button">Fetch</button>
@@ -742,6 +769,10 @@
             <a href="https://mapmanager.github.io/neuromorpho-viewer/docs/" target="_blank" rel="noopener noreferrer">Read the documentation</a>
             to get started and learn how each measurement is made.
           </p>
+          <p>
+            <a href="?example=1&amp;tour=1" target="_blank" rel="noopener">Take a tour</a>
+            of the viewer. It opens the example in a new tab.
+          </p>
           <h3>About</h3>
           <p>
             Made by Robert H. Cudmore. More projects are at
@@ -796,6 +827,7 @@
         <section id="start-screen" class="centered-prompt" aria-labelledby="start-title">
           <h2 id="start-title">Visualize, measure and compare neurons</h2>
           <button class="open-example primary" type="button">Explore an example</button>
+          <a href="?example=1&amp;tour=1">Take a tour of the example</a>
           <p>
             136 mouse and monkey neurons, already measured and plotted. About 6 MB.<br />
             <span class="hint">Cells from <a href="https://doi.org/10.1002/cne.70001" target="_blank" rel="noopener noreferrer">Luo et al., 2024</a>,

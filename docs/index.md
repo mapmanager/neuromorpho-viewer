@@ -31,6 +31,9 @@ It shows 136 mouse and monkey neurons from
 [Luo et al., 2024](https://doi.org/10.1002/cne.70001), already measured and plotted.
 Click a point in a plot to find that cell in the gallery.
 
+New here? [Take a tour of the example](https://mapmanager.github.io/neuromorpho-viewer/?example=1&tour=1).
+It shows what each part of the viewer does, one step at a time.
+
 ### Cells from a paper
 
 1. Find the paper's **PMID**, the number in its PubMed address.

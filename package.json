@@ -8,6 +8,7 @@
     "test": "node --experimental-strip-types --test src/swc-viewer/*.test.ts src/neuromorpho/*.test.ts src/demo/*.test.ts packages/morphology-analysis/src/*.test.ts"
   },
   "dependencies": {
+    "driver.js": "1.14.0",
     "three": "0.182.0"
   },
   "devDependencies": {
