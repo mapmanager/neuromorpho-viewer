@@ -13,8 +13,8 @@ the plots.
 
 Every table also carries the columns of the neuron table, such as species, strain,
 brain region and cell type, or the folder of your own files. Use them to group and
-color the plots. A cell with several rows repeats the same values on each. This page covers only the columns the
-analysis calculates.
+color the plots. A cell with several rows repeats the same values on each. They are
+listed under [Columns in the downloaded files](#columns-in-the-downloaded-files).
 
 Lengths are in micrometers (µm), assuming the SWC file is in µm. An empty value
 means the measurement cannot be made for that cell.
@@ -30,11 +30,11 @@ After a run, **Results** in the Analysis panel lists the five tables.
 
 - **Download all** saves a zip file with every table as CSV. It also holds
   `files.csv`, with each file's soma, warnings or why it was skipped, and
-  `settings.json`.
+  `settings.json`. See [what each file holds](#columns-in-the-downloaded-files).
 - **CSV** saves one table, and **Copy** copies it to paste into a spreadsheet.
 
 These hold every cell and compartment, whatever the plots show. They belong to the run
-chosen in the **Run** list above the plots. `cell_id` is the cell's `neuron_id`.
+chosen in the **Run** list above the plots.
 
 ## Compartments
 
@@ -150,6 +150,7 @@ One row for each branch ending. See
 |---|---|---|---|
 | Terminal path length | `path_length_um` | µm | Distance from the soma to the tip, following the branch. |
 | Compartment | `compartment` | None | [Part of the cell](#compartments) the row describes. |
+| Tip node ID | `tip_node_id` | None | ID of the tip's point in the SWC file. |
 
 ## Angles
 
@@ -164,6 +165,53 @@ One row for each fork that splits into exactly two branches. See
 | Second daughter compartment | `daughter_b_code` | None | [SWC type](swc-format.md#types) of the second branch. |
 | Compartment | `compartment` | None | [Part of the cell](#compartments) the row describes. |
 | Root fork | `is_root_fork` | None | Whether this fork is the first point of the tracing. |
+| Fork node ID | `fork_node_id` | None | ID of the fork's point in the SWC file. |
+| First daughter ID | `daughter_a_id` | None | ID of the first point on the first branch. |
+| Second daughter ID | `daughter_b_id` | None | ID of the first point on the second branch. |
 
 Angles are in radians. Multiply by 57.3 for degrees: 1.57 rad is 90°, and 3.14 rad
 is 180°.
+
+## Columns in the downloaded files
+
+| File | What it holds |
+|---|---|
+| `cell_morphology.csv` | The [Per cell](#per-cell) table |
+| `sholl_crossings.csv` | The [Sholl](#sholl) table |
+| `radial_cable_length.csv` | The [Radial cable](#radial-cable) table |
+| `terminal_path_lengths.csv` | The [Tips](#tips) table |
+| `bifurcation_angles.csv` | The [Angles](#angles) table |
+| `files.csv` | [One row for each SWC file](#filescsv), including skipped ones |
+| `settings.json` | The settings and algorithm version used |
+
+### Columns that describe the cell
+
+Every CSV file has these columns, so you can group rows or match them between files.
+
+| Name | Column | Present for | Meaning |
+|---|---|---|---|
+| Cell | `cell_id` | All cells | Identifies the cell. The same value as `neuron_id`. |
+| Neuron ID | `neuron_id` | All cells | NeuroMorpho.Org's number for the cell, or its position among your own files. |
+| Neuron name | `neuron_name` | All cells | NeuroMorpho.Org's name for the cell, or the file name. |
+| Folder | `folder` | Your own files | Folder holding the file. |
+| Archive | `archive` | A paper's cells | NeuroMorpho.Org collection the cell belongs to. |
+| Species | `species` | A paper's cells | Species, as listed by NeuroMorpho.Org. |
+| Strain | `strain` | A paper's cells | Strain, as listed by NeuroMorpho.Org. |
+| Brain region | `brain_region` | A paper's cells | Brain region, from general to specific. |
+| Cell type | `cell_type` | A paper's cells | Cell type, from general to specific. |
+| Ch+/Ch- | `Ch+/Ch-` | PMID 39576005 only | Cholinergic (Ch+) or not (Ch-), as listed by NeuroMorpho.Org. |
+
+### files.csv
+
+One row for each SWC file.
+
+| Name | Column | Units | Meaning |
+|---|---|---|---|
+| Status | `status` | None | `measured` or `skipped`. |
+| Soma kind | `soma_kind` | None | How the file writes its [soma](swc-format.md#special-cases): `none`, `one_point`, `three_point` or `multi_point`. |
+| Soma X | `soma_x_um` | µm | X position of the [soma center](algorithms.md#the-soma) that distances are measured from. |
+| Soma Y | `soma_y_um` | µm | Y position of the soma center. |
+| Soma Z | `soma_z_um` | µm | Z position of the soma center. |
+| Notes | `notes` | None | Warnings about the file, or why it was skipped. |
+
+The soma columns are empty for a skipped file.
