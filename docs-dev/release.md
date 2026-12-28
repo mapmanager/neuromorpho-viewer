@@ -1,7 +1,7 @@
 # Make a release
 
 How to turn the current `main` into a GitHub release and a Zenodo DOI. The commands
-use `v0.1.0`. For a later release, replace it everywhere.
+use `0.1.0`. For a later release, replace it everywhere.
 
 ## Version numbers
 
@@ -19,10 +19,14 @@ switched on.
    switch on `mapmanager/neuromorpho-viewer`. If it is not listed, sync the list, then
    check that the `mapmanager` organization on GitHub allows Zenodo.
 
-## 1. Check the code
-
 Run every command below from the root of this repository, with
 `mapmanager-web-components` cloned beside it.
+
+## 1. Update the changelog and check the code
+
+In `CHANGELOG.md`, rename **Unreleased** to the new version and date, such as
+`## 0.1.0 (2026-12-27)`, and add a new empty **Unreleased** section above it. Commit and
+push.
 
 Both repositories should be on `main`, up to date and with nothing uncommitted:
 
@@ -67,22 +71,32 @@ python3 -m http.server 8765 --bind 127.0.0.1 --directory tmp/release
 
 ## 3. Make a draft release on GitHub
 
-The plots come from NicePool in `mapmanager-web-components`, so the notes record the
-commit that was used:
+The release notes are this version's part of `CHANGELOG.md`. The plots come from NicePool
+in `mapmanager-web-components`, so the notes also record the commit that was used:
+
+```bash
+awk '/^## /{on = index($0, "## 0.1.0 ") == 1; next} on' CHANGELOG.md > tmp/release/notes.md
+cat >> tmp/release/notes.md <<END
+
+Built with mapmanager-web-components commit $(git -C ../mapmanager-web-components rev-parse HEAD).
+
+site.zip is the built website. Unzip it, run "python3 -m http.server" in the folder that contains neuromorpho-viewer, and open http://localhost:8000/neuromorpho-viewer/.
+END
+cat tmp/release/notes.md
+```
+
+Check the notes it prints, then make the draft:
 
 ```bash
 gh release create v0.1.0 tmp/release/site.zip --draft \
   --repo mapmanager/neuromorpho-viewer \
   --target "$(git rev-parse HEAD)" \
   --title "v0.1.0" \
-  --notes "Built with mapmanager-web-components commit $(git -C ../mapmanager-web-components rev-parse HEAD).
-
-site.zip is the built website. Unzip it, run 'python3 -m http.server' in the folder that contains neuromorpho-viewer, and open http://localhost:8000/neuromorpho-viewer/."
+  --notes-file tmp/release/notes.md
 ```
 
 A draft is private, and does not reach Zenodo. Open it on the
-[releases page](https://github.com/mapmanager/neuromorpho-viewer/releases) and add a few
-lines on what is new.
+[releases page](https://github.com/mapmanager/neuromorpho-viewer/releases) to check it.
 
 ## 4. Publish
 

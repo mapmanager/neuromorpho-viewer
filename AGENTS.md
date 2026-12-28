@@ -106,6 +106,16 @@ This package is Vite/TypeScript/Three.js only (not NiceGUI or other app stacks).
 - Goal: an LLM (or human) can reconstruct **runtime flow** and the **viewer
   public API** from docstrings alone.
 
+## Changelog
+
+When a change is one a user would notice, add a line under **Unreleased** in
+`CHANGELOG.md`, in the same commit. Skip refactors, tests and small wording fixes.
+
+- Headings, only when needed: Added, Changed, Fixed, Analysis results.
+- Keep each entry on one line, however long: GitHub release notes show line breaks.
+- **Analysis results** is for anything that changes the numbers: say which measure
+  changed, why, and the `algorithm_version`. Ask before changing that version.
+
 ## Coding rules
 
 - TypeScript strictness as configured; fail fast on invalid input.

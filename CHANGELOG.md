@@ -1,0 +1,19 @@
+# Changelog
+
+What changed in each release, for people who use the viewer or its analysis.
+
+## Unreleased
+
+### Added
+
+- Install the viewer as an app, with its own window and icon.
+
+## 0.1.0 (2026-12-27)
+
+First release.
+
+- View SWC files in 3D, from NeuroMorpho.Org by PMID or from your computer.
+- Measure Sholl profiles, branching, path lengths, bifurcation angles and convex hulls, for the whole cell and by compartment.
+- Plot groups of cells, and download the analysis tables.
+- Measure a folder of SWC files from the command line.
+- Compare results with NeuroM and NAVis.
