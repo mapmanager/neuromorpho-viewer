@@ -7,6 +7,7 @@ What changed in each release, for people who use the viewer or its analysis.
 ### Added
 
 - Install the viewer as an app, with its own window and icon.
+- See the version and build details in the Info panel, to include when you report a problem.
 
 ## 0.1.0 (2026-12-27)
 

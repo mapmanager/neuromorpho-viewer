@@ -79,6 +79,8 @@ const somaZone = {
 
 /** Parameter schema version stored with effective settings. */
 export const PARAMETER_SCHEMA_VERSION = 4;
+/** Version of the analysis method, stored in every result. Agree before changing it. */
+export const ALGORITHM_VERSION = "0.3.0";
 
 /** Ordered editable inputs keyed by analysis table ID. */
 export const parameterSchemas = {
@@ -212,7 +214,7 @@ export function table(id: TableId, cellId: string, codes: CompartmentCodes, para
   const compartment = compartmentName(codes);
   return {
     table_id: id, schema_version: 1, parameter_schema_version: PARAMETER_SCHEMA_VERSION,
-    algorithm_version: "0.3.0", cell_id: cellId, row_grain: definition.grain, row_id_column: "row_id",
+    algorithm_version: ALGORITHM_VERSION, cell_id: cellId, row_grain: definition.grain, row_id_column: "row_id",
     columns: [...identifiers, compartmentColumn, ...definition.columns],
     rows: observations.map(({ key, values }) => ({
       row_id: JSON.stringify([cellId, id, compartment, ...key]), cell_id: cellId, compartment, ...values,

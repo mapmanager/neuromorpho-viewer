@@ -13,7 +13,7 @@ export {
   DENDRITE_CODES, cohortCompartments, compartmentName, neuriteCodes, type CompartmentCodes,
 } from "./compartments.ts";
 export { parseSwc, type Morphology, type Point, type SwcNode } from "./swc.ts";
-export { parameterSchemas, PARAMETER_SCHEMA_VERSION } from "./schema.ts";
+export { ALGORITHM_VERSION, parameterSchemas, PARAMETER_SCHEMA_VERSION } from "./schema.ts";
 export type {
   AnalysisTable, ColumnSchema, CompartmentOptions, Diagnostic, ParameterSchema, RadialOptions,
   ShellOptions, ShollOptions, SomaZoneOptions, TableId, TableValue, TerminalOptions,

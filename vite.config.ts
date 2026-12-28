@@ -1,6 +1,7 @@
-/** Viewer build with its analyzed example, and optional NicePool Custom Element from the MWC checkout. */
+/** Viewer build with its analyzed example and build details, and optional NicePool Custom Element from the MWC checkout. */
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
+import { buildInfo } from "./src/demo/build-info.ts";
 import { buildExample } from "./src/demo/example-build.ts";
 import { EXAMPLE_PATH } from "./src/demo/example.ts";
 import { defineConfig, normalizePath, searchForWorkspaceRoot } from "vite";
@@ -40,6 +41,9 @@ export default defineConfig({
     async generateBundle() {
       this.emitFile({ type: "asset", fileName: EXAMPLE_PATH, source: await buildExample() });
     },
+  }, {
+    name: "build-info",
+    transformIndexHtml: html => html.replace("%BUILD_INFO%", buildInfo(nicePoolAvailable ? mwcRoot : null)),
   }],
   server: {
     port: 5180,

@@ -27,6 +27,7 @@ Act as a **senior developer**:
 | `src/demo/analysis-results.ts` | NicePool adapter, starting plots, selection link |
 | `src/demo/analysis-export.ts` | Results block: download and copy tables. The files come from the package (`src/export.ts`) |
 | `src/demo/example.ts`, `example-build.ts` | Ready-made example. The Vite build analyzes the cells stored in `examples/` |
+| `src/demo/build-info.ts` | Version and commits shown in the Info panel. The Vite build fills them in, with the version from `CHANGELOG.md` |
 | `src/demo/local-swcs.ts` | Lists local SWC files as catalog entries |
 | `src/demo/saved-runs.ts` | Saved runs in IndexedDB. Loading never converts older runs |
 | `packages/morphology-analysis/` | Headless analysis, group runs (`src/cohort.ts`) and command-line tool (`src/cli.ts`). See its README and `docs/roadmap-morphology-analysis.md` |
