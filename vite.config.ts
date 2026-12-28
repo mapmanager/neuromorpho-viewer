@@ -5,6 +5,7 @@ import { buildInfo } from "./src/demo/build-info.ts";
 import { buildExample } from "./src/demo/example-build.ts";
 import { EXAMPLE_PATH } from "./src/demo/example.ts";
 import { defineConfig, normalizePath, searchForWorkspaceRoot } from "vite";
+import { VitePWA } from "vite-plugin-pwa";
 
 // GitHub Pages project site needs a non-root base (set VITE_BASE in CI).
 const base = process.env.VITE_BASE || "/";
@@ -44,7 +45,19 @@ export default defineConfig({
   }, {
     name: "build-info",
     transformIndexHtml: html => html.replace("%BUILD_INFO%", buildInfo(nicePoolAvailable ? mwcRoot : null)),
-  }],
+  },
+  // Stores the viewer, plots and example in the browser for offline use. A new version takes
+  // over once every open viewer is closed ("prompt" without a prompt), never during work.
+  VitePWA({
+    registerType: "prompt",
+    injectRegister: "script-defer",
+    manifest: false, // public/manifest.webmanifest
+    workbox: {
+      globPatterns: ["**/*.{html,js,css,svg,png,webmanifest,gzip}"],
+      maximumFileSizeToCacheInBytes: 10_000_000, // Plotly and the example are 5 to 6 MB each.
+      navigateFallbackDenylist: [/\/docs(\/|$)/], // The docs stay online only.
+    },
+  })],
   server: {
     port: 5180,
     open: false,

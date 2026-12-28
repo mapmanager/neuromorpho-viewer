@@ -169,3 +169,7 @@ because `requirements-docs.txt` fixes the versions.
 
 `.github/workflows/pages.yml` tests and builds the viewer and docs for every pull
 request. When a change reaches `main`, it also publishes both.
+
+The build also makes a service worker, which stores the viewer in each visitor's browser
+for offline use. After publishing, a reload can still show the old version. Close every
+tab of the site and open it again to see the new one. `npm run dev` does not use it.

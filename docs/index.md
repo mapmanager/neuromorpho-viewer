@@ -72,6 +72,20 @@ subfolders. Your files are read in your browser and are never uploaded.
 Clearing your browser's data also deletes saved runs. Runs on your own files are
 not saved, so download their results.
 
+### Install as an app
+
+You can install the viewer, so that it opens in its own window like other apps:
+
+- **Chrome or Edge:** press the install icon at the right of the address bar.
+- **Safari on a Mac** (macOS Sonoma or newer): choose **File > Add to Dock**.
+
+After your first visit, the viewer also works **without internet**, installed or not. It
+keeps about 12 MB in your browser: the viewer, the plots and the example. You need
+internet only to load cells from NeuroMorpho.Org and to read these pages.
+
+To get a new version, close every tab and window of the viewer and these pages, then
+open it again. **This build**, in the Info panel, shows which version you have.
+
 ## What you can measure
 
 | Question | Table |

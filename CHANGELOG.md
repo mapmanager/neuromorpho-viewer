@@ -7,6 +7,7 @@ What changed in each release, for people who use the viewer or its analysis.
 ### Added
 
 - Install the viewer as an app, with its own window and icon.
+- Use the viewer, plots and example without internet after the first visit. Loading cells from NeuroMorpho.Org and reading the docs still need it.
 - See the version and build details in the Info panel, to include when you report a problem.
 
 ## 0.1.0 (2026-12-27)
