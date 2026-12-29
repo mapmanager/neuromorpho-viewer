@@ -36,6 +36,15 @@ After a run, **Results** in the Analysis panel lists the five tables.
 These hold every cell and compartment, whatever the plots show. They belong to the run
 chosen in the **Run** list above the plots.
 
+To copy the numbers behind the plots, press **Toggle tables panel** below them. Each tab
+has its own **Copy Table** button:
+
+- **Data** has the measurements of every cell for the chosen compartment, even when the
+  plots are filtered.
+- **Selection** has the points you selected.
+- **Plot 1 summary** has the statistics of that plot, after any filters. Click another
+  plot to see its summary.
+
 ## Compartments
 
 Some files label the axon, basal dendrites and apical dendrites separately. Each

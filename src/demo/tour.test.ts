@@ -6,6 +6,11 @@ import { tourSteps } from "./tour.ts";
 
 const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 const html = read("index.html");
+/** Names in the Table list, which the page fills in when it opens. */
+const tableNames = [...read("src/demo/analysis.ts").split("const tableLabels")[1].split("};")[0].matchAll(/: "([^"]+)"/g)]
+  .map(match => match[1]);
+/** Names inside the plots. NicePool is a separate project, so keep these in step by hand. */
+const nicePoolNames = ["Preset", "Quick options", "Toggle tables panel", "Data", "Selection", "Plot 1 summary", "Copy Table"];
 
 test("every step highlights something on the page", () => {
   for (const { target, panel } of tourSteps) {
@@ -21,8 +26,14 @@ test("the tour names every toolbar button", () => {
   assert.deepEqual(listed.map(match => match[1]), buttons);
 });
 
+test("the tour names every table", () => {
+  const listed = [...tourSteps.find(({ target }) => target === "table-row")!.text.matchAll(/<li><b>([^<]+)/g)];
+  assert.ok(tableNames.length > 0);
+  assert.deepEqual(listed.map(match => match[1]), tableNames);
+});
+
 test("names in bold are words on the page", () => {
-  const visible = html.split("<body>")[1];
+  const visible = [html.split("<body>")[1], ...tableNames, ...nicePoolNames].join("\n");
   for (const { text } of tourSteps) {
     for (const [, name] of text.matchAll(/<b>([^<]+)<\/b>/g)) assert.ok(visible.includes(name), `"${name}" is not in index.html`);
   }

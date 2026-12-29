@@ -81,13 +81,18 @@
         min-height: 2rem;
       }
       #app-banner h1 {
-        display: flex;
-        align-items: center;
-        gap: 0.4rem;
         font-size: 0.95rem;
         margin: 0;
         font-weight: 600;
       }
+      #home {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        color: inherit;
+        text-decoration: none;
+      }
+      #home:hover { color: var(--link); }
       #app-banner-actions {
         display: flex;
         align-items: center;
@@ -631,9 +636,8 @@
       }
       #collection-panel p { margin: 0 0 0.4rem; }
       #collection-paper em { display: block; font-size: 0.85rem; color: var(--fg-label); }
-      #papers-to-try { margin: 0 0 0.6rem; padding: 0; list-style: none; font-size: 0.85rem; color: var(--fg-label); }
-      #papers-to-try li { padding: 0.45rem 0; border-top: 1px solid var(--border); }
-      #papers-to-try button { margin-left: auto; }
+      #papers-to-try { display: grid; gap: 0.35rem; font-size: 0.85rem; }
+      #papers-to-try > :first-child { font-size: 1rem; }
       hr {
         border: 0;
         border-top: 1px solid var(--border);
@@ -643,7 +647,7 @@
   </head>
   <body>
     <header id="app-banner">
-      <h1><img src="/icon.svg" width="20" height="20" alt="" />Neuron Morphology Viewer</h1>
+      <h1><a id="home" href="./" title="Back to the start screen"><img src="/icon.svg" width="20" height="20" alt="" />Neuron Morphology Viewer</a></h1>
       <div id="load-cells" class="row">
         <label id="pmid-label" for="pmid">PMID</label>
         <input id="pmid" type="text" value="27706253" inputmode="numeric" />
@@ -707,28 +711,6 @@
           <h2>Collection</h2>
           <p id="collection-summary">No collection loaded.</p>
           <div id="collection-paper" hidden></div>
-          <h3>Try a different PMID</h3>
-          <ul id="papers-to-try">
-            <li>
-              <span class="row"><code>27706253</code> <a href="https://pubmed.ncbi.nlm.nih.gov/27706253/" target="_blank" rel="noopener noreferrer">PubMed</a>
-                <button data-example="27706253" type="button">Open example</button></span>
-              41 rat layer 5b pyramidal cells, somatosensory cortex
-            </li>
-            <li>
-              <span class="row"><code>39576005</code> <a href="https://pubmed.ncbi.nlm.nih.gov/39576005/" target="_blank" rel="noopener noreferrer">PubMed</a>
-                <button data-example="39576005" type="button">Open example</button></span>
-              136 mouse and monkey cells, Ch+ and Ch-, basal forebrain
-            </li>
-            <li>
-              <span class="row"><code>32463356</code> <a href="https://pubmed.ncbi.nlm.nih.gov/32463356/" target="_blank" rel="noopener noreferrer">PubMed</a></span>
-              14 mouse layer 5 pyramidal cells, visual cortex
-            </li>
-            <li>
-              <span class="row"><code>25980955</code> <a href="https://pubmed.ncbi.nlm.nih.gov/25980955/" target="_blank" rel="noopener noreferrer">PubMed</a></span>
-              592 mouse microglia, hippocampus
-            </li>
-          </ul>
-          <p class="hint">Examples are already measured and plotted.</p>
         </section>
         <section id="file-panel" hidden>
           <h2>File</h2>
@@ -868,6 +850,11 @@
             Cells shared by <a href="https://neuromorpho.org/" target="_blank" rel="noopener noreferrer">NeuroMorpho.Org</a>
             under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.
           </p>
+          <div id="papers-to-try">
+            <p>Other papers to try</p>
+            <p><a href="?pmid=32463356" title="Get these cells from NeuroMorpho.Org">32463356</a>: 14 mouse layer 5 pyramidal cells, visual cortex (<a href="https://pubmed.ncbi.nlm.nih.gov/32463356/" target="_blank" rel="noopener noreferrer">PubMed</a>)</p>
+            <p><a href="?pmid=25980955" title="Get these cells from NeuroMorpho.Org">25980955</a>: 592 mouse microglia, hippocampus (<a href="https://pubmed.ncbi.nlm.nih.gov/25980955/" target="_blank" rel="noopener noreferrer">PubMed</a>)</p>
+          </div>
           <p>Or use your own</p>
           <div class="row">
             <button id="start-pmid" type="button">Enter a paper's PMID</button>
@@ -890,7 +877,7 @@
             <button id="save-run" type="button" title="Save this run in this browser">Save</button>
             <button id="delete-run" type="button" title="Delete this saved run">Delete</button>
           </div>
-          <div class="result-row">
+          <div id="table-row" class="result-row">
             <label for="analysis-table">Table</label>
             <select id="analysis-table"></select>
             <span id="analysis-result-note" role="status"></span>

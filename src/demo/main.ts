@@ -480,6 +480,7 @@ async function onFetchPmid(restore?: { neuron: number; gallery: boolean }): Prom
     fetchBtn.disabled = false;
     for (const { button } of openButtons) button.disabled = false;
     startScreen.hidden = collection !== null;
+    if (collection) storeForOffline();
     syncGalleryControls();
     analysis.refresh();
   }
@@ -551,6 +552,7 @@ async function openLocalSwcs(files: File[]): Promise<void> {
     renderTableHeader();
     fillNeuronTable();
     setStatus(`${neurons.length} SWC file(s) opened`);
+    storeForOffline();
     syncGalleryControls();
     analysis.refresh();
     if (neurons.length === 1) selectNeuron(neurons[0].neuron_id);
@@ -560,11 +562,21 @@ async function openLocalSwcs(files: File[]): Promise<void> {
   }
 }
 
-/** Show how much of an example is downloaded on its buttons, or restore them with null. */
-function showExampleProgress(pmid: ExamplePmid, share: number | null): void {
+/**
+ * Store the site in the browser for offline use, once per page. Waits until cells are open, because its
+ * 20 MB would slow down a new visitor's example. Development has nothing to store.
+ */
+function storeForOffline(): void {
+  if (import.meta.env.PROD && "serviceWorker" in navigator) {
+    void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`);
+  }
+}
+
+/** Show an example's downloaded share on its button. Null means not started, and "done" restores the button. */
+function showExampleProgress(pmid: ExamplePmid, share: number | null | "done"): void {
   for (const button of exampleButtons) {
     if (button.dataset.example !== pmid) continue;
-    if (share === null) {
+    if (share === "done") {
       button.textContent = button.dataset.label ?? button.textContent;
       delete button.dataset.loading;
       button.style.minWidth = "";
@@ -575,9 +587,9 @@ function showExampleProgress(pmid: ExamplePmid, share: number | null): void {
       button.dataset.loading = "";
       button.style.minWidth = `${button.offsetWidth}px`; // Keeps the page still while the text changes.
     }
-    const percent = `${Math.round(share * 100)}%`;
+    const percent = `${Math.round((share ?? 0) * 100)}%`;
     button.style.setProperty("--progress", percent);
-    button.textContent = `Loading… ${percent}`;
+    button.textContent = share === null ? "Loading…" : share < 1 ? `Loading… ${percent}` : "Opening…";
   }
 }
 
@@ -588,7 +600,7 @@ async function openExample(pmid: ExamplePmid, neuronId?: number): Promise<void> 
     fetchBtn.disabled = loading;
     for (const { button } of openButtons) button.disabled = loading;
     for (const button of exampleButtons) button.disabled = loading;
-    showExampleProgress(pmid, loading ? 0 : null);
+    showExampleProgress(pmid, loading ? null : "done");
   };
   setLoading(true);
   setStatus("Loading the example…");
@@ -608,7 +620,7 @@ async function openExample(pmid: ExamplePmid, neuronId?: number): Promise<void> 
     setLoading(false);
     analysis.refresh();
     analysis.addRun("example", example.run);
-    void downloadGallery(false);
+    void downloadGallery(false).then(storeForOffline);
     if (neurons.some(neuron => neuron.neuron_id === neuronId)) selectNeuron(neuronId!);
   } catch (error) {
     setStatus(errorMessage(error), true);
@@ -622,6 +634,17 @@ for (const button of exampleButtons) {
   if (!pmid) throw new Error(`No example for PMID ${button.dataset.example}`);
   button.addEventListener("click", () => void openExample(pmid));
 }
+// The link reloads the page. A paper or example reopens with Back, but local files and unsaved runs do not.
+requireEl<HTMLAnchorElement>("#home").addEventListener("click", event => {
+  if (event.metaKey || event.ctrlKey || event.shiftKey) return; // Opens another tab or window.
+  const losses = [
+    ...(collection && isLocal() ? ["the files you opened"] : []),
+    ...(analysis.hasUnsavedRuns() ? ["analysis runs you have not saved"] : []),
+  ];
+  if (losses.length && !window.confirm(`Go back to the start screen? This closes ${losses.join(" and ")}.`)) {
+    event.preventDefault();
+  }
+});
 requireEl<HTMLButtonElement>("#start-pmid").addEventListener("click", () => pmidInput.select());
 requireEl<HTMLButtonElement>("#start-folder").addEventListener("click", () => folderInput.click());
 
@@ -898,6 +921,7 @@ async function downloadGallery(retry: boolean): Promise<void> {
     renderStatus();
   };
 
+  let lastPause = -Infinity; // Shared, and the first cell pauses, which shows the page at once.
   const worker = async () => {
     while (queue.length && !run.signal.aborted) {
       let next = 0;
@@ -927,6 +951,11 @@ async function downloadGallery(retry: boolean): Promise<void> {
       }
       if (selectedId === neuron.neuron_id) updateGallerySwcMetadata();
       report();
+      // Cells already in the page need no download, so let the browser draw now and then.
+      if (performance.now() - lastPause > 250) {
+        await new Promise(resolve => setTimeout(resolve));
+        lastPause = performance.now();
+      }
     }
   };
 

@@ -43,8 +43,8 @@ It shows what each part of the viewer does, one step at a time.
 ### Cells from a paper
 
 1. Find the paper's **PMID**, the number in its PubMed address.
-2. Type it in the box at the top and press **Fetch**. The **Collection** panel
-   lists some to try.
+2. Type it in the box at the top and press **Fetch**. The start screen lists
+   some to try.
 3. Click a row to view that cell in 3D, or press **Load all cells** to view
    them all. **Single** and **Gallery** switch between the two views.
    Each cell fills its tile. To compare sizes, turn on **Same scale** in the
@@ -77,6 +77,8 @@ subfolders. Your files are read in your browser and are never uploaded.
 4. Under **Results** in the Analysis panel, download or copy the
    [tables](analysis-tables.md#download-or-copy).
 
+To go back to the start screen, click the viewer's name at the top left.
+
 **Save** keeps a run from a paper in your browser, so you can reopen it later.
 Clearing your browser's data also deletes saved runs. Runs on your own files are
 not saved, so download their results.
@@ -88,7 +90,7 @@ You can install the viewer, so that it opens in its own window like other apps:
 - **Chrome or Edge:** press the install icon at the right of the address bar.
 - **Safari on a Mac** (macOS Sonoma or newer): choose **File > Add to Dock**.
 
-After your first visit, the viewer also works **without internet**, installed or not. It
+Once you have opened some cells, the viewer also works **without internet**, installed or not. It
 keeps about 21 MB in your browser: the viewer, the plots and both examples. You need
 internet only to load cells from NeuroMorpho.Org, to show a paper's title from PubMed
 and to read these pages.

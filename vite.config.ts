@@ -1,9 +1,10 @@
 /** Viewer build with its analyzed examples and build details, and optional NicePool Custom Element from the MWC checkout. */
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { Worker } from "node:worker_threads";
 import { buildInfo } from "./src/demo/build-info.ts";
-import { buildExample } from "./src/demo/example-build.ts";
-import { EXAMPLE_PMIDS, examplePath } from "./src/demo/example.ts";
+import { EXAMPLE_PMIDS, examplePath, type ExamplePmid } from "./src/demo/example.ts";
 import { defineConfig, normalizePath, searchForWorkspaceRoot } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
@@ -14,6 +15,19 @@ const nicePoolEntry = normalizePath(resolve(mwcRoot, "packages/nicepool/dist-ele
 const nicePoolAvailable = existsSync(nicePoolEntry);
 if (process.env.NICEPOOL_ROOT && !nicePoolAvailable) {
   throw new Error(`NicePool build is missing: ${nicePoolEntry}`);
+}
+
+/** Run `buildExample` in its own thread. It takes several seconds and would block the development server. */
+function buildExampleInThread(pmid: ExamplePmid): Promise<Uint8Array> {
+  return new Promise((done, failed) => {
+    const worker = new Worker(`
+      const { parentPort, workerData } = require("node:worker_threads");
+      import(workerData.module).then(({ buildExample }) => buildExample(workerData.pmid))
+        .then(file => parentPort.postMessage(file));
+    `, { eval: true, workerData: { module: pathToFileURL(resolve("src/demo/example-build.ts")).href, pmid } });
+    worker.once("message", done);
+    worker.once("error", failed);
+  });
 }
 
 export default defineConfig({
@@ -34,17 +48,17 @@ export default defineConfig({
     name: "examples",
     configureServer(server) {
       for (const pmid of EXAMPLE_PMIDS) {
-        let example: Promise<Uint8Array> | undefined;
+        const example = buildExampleInThread(pmid); // Starts now, to be ready when someone opens it.
+        example.catch(() => {}); // Reported below, when the example is opened.
         server.middlewares.use(base + examplePath(pmid), (_request, response, next) => {
-          example ??= buildExample(pmid);
           example.then(file => response.setHeader("content-length", file.length).end(file), next);
         });
       }
     },
     async generateBundle() {
-      for (const pmid of EXAMPLE_PMIDS) {
-        this.emitFile({ type: "asset", fileName: examplePath(pmid), source: await buildExample(pmid) });
-      }
+      await Promise.all(EXAMPLE_PMIDS.map(async pmid => {
+        this.emitFile({ type: "asset", fileName: examplePath(pmid), source: await buildExampleInThread(pmid) });
+      }));
     },
   }, {
     name: "build-info",
@@ -54,7 +68,7 @@ export default defineConfig({
   // over once every open viewer is closed ("prompt" without a prompt), never during work.
   VitePWA({
     registerType: "prompt",
-    injectRegister: "script-defer",
+    injectRegister: false, // `storeForOffline` in main.ts
     manifest: false, // public/manifest.webmanifest
     workbox: {
       globPatterns: ["**/*.{html,js,css,svg,png,webmanifest,gzip}"],

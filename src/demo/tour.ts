@@ -58,7 +58,32 @@ export const tourSteps: readonly TourStep[] = [
   },
   {
     target: "pooled-plots", title: "Compare cells", docs: "analysis-tables/", panel: "pooled-plots",
-    text: "Choose what to plot in the <b>Table</b> list. Click a point to find that cell in the gallery and the table of cells.",
+    text: "Click a point to find that cell in the gallery and the table of cells.",
+  },
+  {
+    target: "table-row", title: "Choose a table", docs: "analysis-tables/", panel: "pooled-plots",
+    text: `Each <b>Table</b> measures something different.
+      <ul>
+        <li><b>Per cell</b>: overall size and branching</li>
+        <li><b>Sholl</b>: how many branches reach each distance from the soma</li>
+        <li><b>Radial cable</b>: where the cable is around the soma</li>
+        <li><b>Tips</b>: how far branch endings are from the soma</li>
+        <li><b>Angles</b>: how wide branches split</li>
+      </ul>`,
+  },
+  {
+    target: "nicepool-result", title: "Change the plots", docs: "analysis-tables/", panel: "pooled-plots",
+    text: "<b>Preset</b> changes all the plots at once. To change one plot, or copy it as an image, click the plot and then <b>Quick options</b> at the top right.",
+  },
+  {
+    target: "nicepool-result", title: "Copy the numbers", docs: "analysis-tables/#download-or-copy", panel: "pooled-plots",
+    text: `Press <b>Toggle tables panel</b> at the bottom right.
+      <ul>
+        <li><b>Data</b>: the measurements of every cell</li>
+        <li><b>Selection</b>: the points you selected</li>
+        <li><b>Plot 1 summary</b>: statistics for that plot. Click another plot to see its summary.</li>
+      </ul>
+      <b>Copy Table</b> copies the open tab, ready to paste into a spreadsheet.`,
   },
 ];
 

@@ -84,6 +84,8 @@ type AnalysisPanel = {
   highlight: () => void;
   /** Add a finished run to the current collection and show it. A run with the same key is replaced. */
   addRun: (key: string, run: AnalysisRun) => void;
+  /** Whether leaving the page would lose a run. */
+  hasUnsavedRuns: () => boolean;
 };
 
 /** Mount the Analysis panel for the current collection. */
@@ -341,5 +343,11 @@ export function mountAnalysis(host: AnalysisHost): AnalysisPanel {
     const run = selectedEntry()?.run;
     if (run) results.show({ run, tableId: tableSelect.value as TableId, compartment: compartmentSelect.value });
   });
-  return { refresh, highlight: results.highlight, addRun };
+  /** Leaves out the example's own run, which is downloaded again. */
+  function hasUnsavedRuns(): boolean {
+    return [...entriesByCollection.values()]
+      .some(list => [...list].some(([key, { savedId }]) => savedId === undefined && key !== "example"));
+  }
+
+  return { refresh, highlight: results.highlight, addRun, hasUnsavedRuns };
 }
