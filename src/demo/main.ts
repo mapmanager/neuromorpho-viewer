@@ -133,7 +133,6 @@ const statusEl = requireEl<HTMLElement>("#status");
 const selectedNeuronEl = requireEl<HTMLElement>("#selected-neuron");
 const fileSelectionEl = requireEl<HTMLElement>("#file-selection");
 const collectionSummary = requireEl<HTMLElement>("#collection-summary");
-const pubmedLink = requireEl<HTMLAnchorElement>("#pubmed-link");
 const pmidInput = requireEl<HTMLInputElement>("#pmid");
 const fetchBtn = requireEl<HTMLButtonElement>("#fetch-pmid");
 const tableHead = requireEl<HTMLTableSectionElement>("#neuron-table thead");
@@ -228,17 +227,15 @@ function renderStatus(): void {
   statusEl.title = message;
 }
 
-/** Show or hide a PubMed deep link for the fetched PMID. */
-function setPubmedLink(pmid: string | null): void {
-  if (!pmid) {
-    pubmedLink.hidden = true;
-    pubmedLink.removeAttribute("href");
-    pubmedLink.textContent = "";
-    return;
-  }
-  pubmedLink.href = `https://pubmed.ncbi.nlm.nih.gov/${pmid}/`;
-  pubmedLink.textContent = `PubMed ${pmid}`;
-  pubmedLink.hidden = false;
+/** Show the PMID of the loaded paper, linked to PubMed, and how many neurons it has. */
+function showPaper(pmid: string): void {
+  const link = document.createElement("a");
+  link.href = `https://pubmed.ncbi.nlm.nih.gov/${pmid}/`;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.title = "Open in PubMed";
+  link.textContent = `PMID ${pmid}`;
+  collectionSummary.replaceChildren(link, ` · ${neurons.length} neurons`);
 }
 
 function showNeuronRawJson(neuron: NeuroMorphoNeuron | null): void {
@@ -427,7 +424,6 @@ function closeCollection(): void {
   sortDir = "asc";
   renderTableHeader();
   fillNeuronTable();
-  setPubmedLink(null);
   showNeuronRawJson(null);
   clearMorphometry("Select a catalog neuron to load NeuroMorpho Measurements.");
   clearSwcText();
@@ -451,11 +447,10 @@ async function onFetchPmid(restore?: { neuron: number; gallery: boolean }): Prom
     fillNeuronTable();
     const total = result.page?.totalElements ?? neurons.length;
     expectedCatalogSize = total;
-    collectionSummary.textContent = `PMID ${pmid} · ${neurons.length} neurons`;
+    showPaper(pmid);
     setStatus(total === neurons.length
       ? `${total} neurons found`
       : `${neurons.length} of ${total} neurons listed`);
-    setPubmedLink(pmid);
     if (restore?.gallery && neurons.length) showGallery(true);
     if (restore && neurons.some(neuron => neuron.neuron_id === restore.neuron)) {
       selectNeuron(restore.neuron);
@@ -466,7 +461,6 @@ async function onFetchPmid(restore?: { neuron: number; gallery: boolean }): Prom
   } catch (error) {
     collectionSummary.textContent = "No collection loaded.";
     setStatus(error instanceof Error ? error.message : String(error), true);
-    setPubmedLink(null);
   } finally {
     fetchBtn.disabled = false;
     for (const { button } of openButtons) button.disabled = false;
@@ -573,8 +567,7 @@ async function openExample(neuronId?: number): Promise<void> {
     isExample = true;
     expectedCatalogSize = neurons.length;
     startScreen.hidden = true;
-    collectionSummary.textContent = `Example · PMID ${example.pmid} · ${neurons.length} neurons`;
-    setPubmedLink(example.pmid);
+    showPaper(example.pmid);
     renderTableHeader();
     fillNeuronTable();
     setLoading(false);

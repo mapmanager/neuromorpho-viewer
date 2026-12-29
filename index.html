@@ -615,12 +615,8 @@
       #status.error {
         color: var(--status-error);
       }
-      #pubmed-link {
-        font-size: 0.75rem;
+      #collection-summary a {
         color: var(--link);
-      }
-      #pubmed-link[hidden] {
-        display: none;
       }
       hr {
         border: 0;
@@ -694,20 +690,15 @@
         <section id="collection-panel" hidden>
           <h2>Collection</h2>
           <p id="collection-summary">No collection loaded.</p>
-          <a id="pubmed-link" href="#" target="_blank" rel="noopener noreferrer" hidden></a>
           <div class="hint">
             <p>
-              Enter a paper's PMID and press Fetch, then click a row to view that cell.
-            </p>
-            <p>
-              Try <code>39576005</code>, <code>25980955</code>, <code>32463356</code> or
-              <code>27706253</code>. Images on the Algorithms page of the documentation are from
+              Try a different PMID, like <code>25980955</code>, <code>32463356</code> or
               <code>27706253</code>.
             </p>
             <button class="open-example" type="button">Explore an example</button>
             <p>
-              The example is PMID 39576005,
-              <a href="https://doi.org/10.1002/cne.70001" target="_blank" rel="noopener noreferrer">Luo et al., 2024</a>.
+              136 neurons from
+              <a href="https://pubmed.ncbi.nlm.nih.gov/39576005/" target="_blank" rel="noopener noreferrer">Luo et al., 2024</a>
             </p>
           </div>
         </section>
@@ -834,7 +825,7 @@
           <a href="?example=1&amp;tour=1">Take a tour of the example</a>
           <p>
             136 mouse and monkey neurons, already measured and plotted. About 6 MB.<br />
-            <span class="hint">Cells from <a href="https://doi.org/10.1002/cne.70001" target="_blank" rel="noopener noreferrer">Luo et al., 2024</a>,
+            <span class="hint">Cells from <a href="https://pubmed.ncbi.nlm.nih.gov/39576005/" target="_blank" rel="noopener noreferrer">Luo et al., 2024</a>,
             shared by <a href="https://neuromorpho.org/" target="_blank" rel="noopener noreferrer">NeuroMorpho.Org</a>
             under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.</span>
           </p>
