@@ -10,7 +10,10 @@ import { compartmentFilter, type CompartmentCodes } from "./compartments.ts";
 import { norm, subtract } from "./geometry.ts";
 import type { Morphology, Point, SwcNode } from "./swc.ts";
 
-/** Default soma zone radius for tracings without type-1 samples, in µm. */
+/**
+ * Default soma zone radius for tracings without type-1 samples, in µm. A practical choice:
+ * smaller counts branches meeting at the soma as forks, larger misses real forks near it.
+ */
 export const DEFAULT_SOMA_ZONE_UM = 5;
 
 /** How a file encodes its soma. `three_point` is the NeuroMorpho.Org cylinder. */
@@ -126,7 +129,7 @@ export interface SwcCheck {
 /** A process starting beyond this many soma radii is reported. */
 const DISTANT_PROCESS_RADII = 3;
 
-/** One radius on more than this share of the neurite samples is reported. */
+/** One radius on more than this share of the neurite samples is reported, as a likely tracing default. Our own cutoff. */
 const REPEATED_RADIUS_SHARE = 0.5;
 /** Shorter tracings can repeat a radius by chance. */
 const REPEATED_RADIUS_MIN_SAMPLES = 10;

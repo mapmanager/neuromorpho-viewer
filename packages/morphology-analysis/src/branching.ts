@@ -18,9 +18,9 @@ export interface Branching {
   readonly tips: number;
   /** Forks inside the soma zone of a tracing without soma samples. */
   readonly somaZoneForks: number;
-  /** Most forks between the soma and any tip. Null without processes. */
+  /** Most forks between the soma and any tip, so a process that never forks is 0. Null without processes. */
   readonly maxOrder: number | null;
-  /** Mean length of the branches between forks, or null without cable. */
+  /** Mean length of the branches between forks, each counted equally. Null without cable. */
   readonly meanBranchLengthUm: number | null;
   /** Mean length of those branches divided by the straight line between their ends. */
   readonly meanTortuosity: number | null;
@@ -100,6 +100,9 @@ export function measureBranching(morphology: Morphology, soma: Soma, codes: Comp
 /**
  * Mean partition asymmetry over forks into exactly two branches (Van Pelt et al., 1992):
  * |a - b| / (a + b - 2) for a and b endings beyond each branch, or 0 when both are 1.
+ * NeuroM calls this `uylings`. Its default counts sections instead of endings.
+ * In a compartment, an ending is where the compartment stops, even if the tracing goes on.
+ * Counting only real tips could leave a branch with none.
  * @param children - Children of each sample, with parents before children.
  */
 function meanAsymmetry(children: ReadonlyMap<number, readonly SwcNode[]>): number | null {

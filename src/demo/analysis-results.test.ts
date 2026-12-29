@@ -1,7 +1,8 @@
 /** Plot settings that depend on the collection. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { compartmentChoices, EACH_COMPARTMENT, openingFilter } from "./analysis-results.ts";
+import { cellMorphology, parseSwc } from "../../packages/morphology-analysis/src/index.ts";
+import { compartmentChoices, EACH_COMPARTMENT, openingFilter, tablePresets } from "./analysis-results.ts";
 import type { AnalysisRun } from "./analysis-run.ts";
 
 const run = (pmid: string | null, scope: AnalysisRun["scope"], label: string | null) =>
@@ -29,5 +30,16 @@ test("opens on each compartment, when there are several", () => {
   // Measured whole, or saved before compartments were measured.
   for (const name of ["All", undefined]) {
     assert.deepEqual(compartmentChoices(measured("cohort", [name]), "cell_morphology"), { choices: [], opening: null });
+  }
+});
+
+test("Per cell presets open on Branching and plot columns that exist", () => {
+  const presets = tablePresets.cell_morphology;
+  assert.equal(presets[0].name, "Branching");
+  const columns = cellMorphology(parseSwc("1 1 0 0 0 5 -1"), "cell").columns.map(column => column.name);
+  for (const { name, plots } of presets) {
+    for (const { xColumn, yColumn } of plots) {
+      for (const column of [xColumn, yColumn]) assert.ok(!column || columns.includes(column), `${name} plots ${column}`);
+    }
   }
 });

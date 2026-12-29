@@ -8,7 +8,7 @@
 
 import type { RadialSegment } from "./geometry.ts";
 
-/** Bins of the root angle histogram from 0 to π, as in the TREES Toolbox. */
+/** Bins of the root angle histogram from 0 to π. The TREES Toolbox uses 24, and the fitted bias depends on it. */
 const BINS = 24;
 /** Centripetal bias is searched between minus and plus this value. The bins cannot resolve a larger one. */
 const MAX_BIAS = 500;
@@ -83,7 +83,10 @@ function fitBias(lengths: readonly number[]): number {
 
 /**
  * Measure root angles over segments given relative to the soma's center.
- * The bias is that of Bird and Cuntz (2019), Cell Reports 27, 3081-3096.
+ * The bias is that of Bird and Cuntz (2019), Cell Reports 27, 3081-3096. It could be found
+ * without a histogram, from the mean cosine of the root angle. The fit is kept because that
+ * gives different values, which could not be compared with published ones.
+ * Both results assume that X, Y and Z share one unit. That unit does not matter.
  * @returns Null without any cable.
  */
 export function rootAngles(segments: readonly RadialSegment[]): RootAngles | null {

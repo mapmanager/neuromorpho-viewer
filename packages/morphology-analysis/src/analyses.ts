@@ -140,6 +140,7 @@ export function shollCrossings(morphology: Morphology, cellId: string, options: 
   const { segments, codes, center, centerSource } = radialInput(morphology, options);
   const radii = options.radiiUm ? [...options.radiiUm] : defaultRadialGrid(radialExtent(segments), options.radialStepUm);
   const counts = radii.map(() => 0);
+  /** For each radius, the sides (1 inside, 2 outside, 3 both) with cable at each sample lying on the sphere. */
   const sides = radii.map(() => new Map<number, number>());
   for (const segment of segments) {
     const startRadius = norm(segment.start);
@@ -232,6 +233,11 @@ export function terminalPathLengths(morphology: Morphology, cellId: string,
   }, tips);
 }
 
+/**
+ * First point away from a fork along one branch, and the branch's last point.
+ * It ends at the next fork, a tip or a change of SWC type. Branch length in `branching.ts`
+ * continues through a change of type.
+ */
 function daughterSection(morphology: Morphology, fork: SwcNode, daughter: SwcNode) {
   let last = daughter;
   let first = norm(subtract(daughter.point, fork.point)) > 0 ? daughter : undefined;

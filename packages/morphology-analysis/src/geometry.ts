@@ -15,17 +15,24 @@ export const norm = (p: Point): number => Math.hypot(...p);
 /** Absolute positional tolerance for shell/vertex ownership, in µm. */
 export const BOUNDARY_TOLERANCE_UM = 1e-9;
 
-/** Segment in center-relative coordinates, parameterized by distance in µm. */
+/**
+ * Straight segment relative to a center, usually the soma. All distances are in µm.
+ * `along` and `offset` locate the center from the segment's own line, so the distance from
+ * the center at position `t` along the segment is hypot(along + t, offset).
+ */
 export interface RadialSegment {
   start: Point;
   end: Point;
+  /** Unit vector from start to end. */
   direction: Point;
   length: number;
+  /** Position of the start along the line, from the line's nearest point to the center. Negative means the segment first approaches the center. */
   along: number;
+  /** Distance from the center to the line, extended beyond the segment if needed. */
   offset: number;
 }
 
-/** Prepare a nonzero edge for sphere intersections. */
+/** Describe an edge relative to a center. Null for an edge without length, which has no direction. */
 export function radialSegment(a: Point, b: Point, center: Point): RadialSegment | null {
   const delta = subtract(b, a);
   const length = norm(delta);
@@ -36,9 +43,14 @@ export function radialSegment(a: Point, b: Point, center: Point): RadialSegment 
     along: dot(start, direction), offset: norm(cross(start, direction)) };
 }
 
-/** Line/sphere roots restricted to the segment interior. Tangencies yield no split. */
+/**
+ * Positions along a segment where it crosses a sphere, up to two of them.
+ * Crossings within the tolerance of either end are left out, because the caller counts
+ * shared points once. A line that only touches the sphere does not cross it.
+ */
 export function interiorCrossings(segment: RadialSegment, radius: number, tolerance: number): number[] {
   if (radius <= segment.offset) return [];
+  // sqrt(radius² - offset²), factored to stay accurate when the two are nearly equal.
   const halfChord = Math.sqrt(radius - segment.offset) * Math.sqrt(radius + segment.offset);
   return [-segment.along - halfChord, -segment.along + halfChord]
     .filter(distance => distance > tolerance && distance < segment.length - tolerance);
@@ -51,7 +63,12 @@ export function distanceAt(segment: RadialSegment, distance: number): number {
     start[1] + distance * direction[1], start[2] + distance * direction[2]);
 }
 
-/** Side occupied locally by an incident edge, starting on a sphere. */
+/**
+ * Side of a sphere that an edge lies on, for an edge with one end on the sphere.
+ * @param reverse - True when the edge ends at the point, so it is followed backward.
+ * @returns 1 for inside or 2 for outside. A shared point crosses the sphere when its edges
+ * give both, which the caller finds as 1 | 2 = 3.
+ */
 export function incidentSide(point: Point, direction: Point, reverse: boolean): number {
   const slope = dot(point, direction) * (reverse ? -1 : 1);
   return slope < -BOUNDARY_TOLERANCE_UM ? 1 : 2;

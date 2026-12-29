@@ -23,6 +23,7 @@ type PlotOverrides = {
   preFilters?: Record<string, string>;
 };
 
+/** Named set of starting plots. */
 type Preset = { name: string; layout: "1x1" | "2x2"; plots: PlotOverrides[] };
 
 /** Catalog columns offered as one-value filters above the plots. */
@@ -40,10 +41,16 @@ const meanProfile = (xColumn: string, yColumn: string): PlotOverrides =>
   ({ plotType: "line", xColumn, yColumn, colorColumn: GROUP, pointSize: 4, showLegend: true, showErrorBars: true });
 
 /** Presets offered for each table. The first one opens. */
-const tablePresets: Record<TableId, Preset[]> = {
+export const tablePresets: Record<TableId, Preset[]> = {
   cell_morphology: [
     { name: "Branching", layout: "2x2", plots: [
       "branch_point_count", "second_order_process_count", "branch_points_per_primary", "projected_area_um2",
+    ].map(boxBySpecies) },
+    { name: "Branch shape", layout: "2x2", plots: [
+      "mean_branch_length_um", "mean_tortuosity", "partition_asymmetry", "max_branch_order",
+    ].map(boxBySpecies) },
+    { name: "Direction and area", layout: "2x2", plots: [
+      "mean_root_angle_rad", "centripetal_bias", "process_area_um2", "cable_length_per_primary_um",
     ].map(boxBySpecies) },
     { name: "Convex hull", layout: "2x2", plots: [
       "hull_volume_um3", "projected_area_um2", "hull_sphericity", "cable_density_mm_per_mm3",

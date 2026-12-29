@@ -40,6 +40,11 @@ mark it and many do not, so the viewer applies one set of rules to every cell.
 - Setting the zone to 0 turns it off. The first point then counts as ordinary
   tracing.
 
+The 5 µm default is a practical choice, not a measured soma size. If the zone is too
+small, places where branches meet at the soma are counted as forks. If it is too large,
+real forks near the soma are missed. For large or small somas, try another value and see
+whether the branch counts change.
+
 ## Compartments
 
 **The idea.** A cell's axon and dendrites do different jobs, so they are often
@@ -76,17 +81,26 @@ split. More forks mean a more complex cell.
   makes is counted.
 - A **tip** is a point outside the soma with nothing after it.
 - **Cable length per primary** is cable length divided by primary processes.
-- **Maximum branch order** is the most forks between the soma and any tip.
+- **Maximum branch order** is the most forks between the soma and any tip. Primary
+  processes are order 0, while some papers start at 1.
 - **Mean branch length** averages the stretches of cable between one fork and the next,
-  and from the last fork to a tip. The first stretch starts at the soma's edge.
+  and from the last fork to a tip. The first stretch starts at the soma's edge. A
+  change of SWC type along the way does not end a stretch.
 - **Mean tortuosity** averages each stretch's length divided by the straight line between
   its ends. 1 is perfectly straight. It rises when points are closely spaced and jittery,
   so compare cells traced in the same way.
+- Every stretch counts equally in these two averages, whatever its length. Many short
+  twigs therefore lower the mean branch length, even if most of the cable is in long branches.
 - **Partition asymmetry** shows how unevenly tips are shared at forks. At each two-way
   fork, with *a* tips beyond one branch and *b* beyond the other, it is
   |*a* − *b*| / (*a* + *b* − 2), or 0 if both are 1. The value is the mean over those
   forks, as in [Van Pelt and others (1992)](https://doi.org/10.1007/BF02459929). 0 is
   perfectly even, and 1 means every fork splits off a single tip.
+- Forks into three or more branches get no asymmetry, because it is defined for two. Their
+  tips still count at the forks before them.
+- For a [compartment](#compartments), partition asymmetry treats the point where a branch
+  changes to another type as an ending. The **Tips** count does not, because the branch
+  goes on.
 
 !!! note "Naming differs between papers"
     Some papers call the branches leaving the soma first-order. Check the
@@ -107,8 +121,11 @@ large one.
 - **Process area** is the surface area of the same cable. Each line is a tube that
   tapers between the radii of its two points, without its ends. The soma is left out.
   It is only as good as [the thickness in the file](swc-format.md#thickness-that-was-not-measured).
+  A single radius on more than half of a cell's points gives a warning. That cutoff is our
+  own choice, meant to catch files where a default was used instead of a measurement.
 - The **3D hull** is the smallest convex shape holding every point of every branch,
-  plus the soma's center. Its volume and area are exact for that shape.
+  plus the soma's center. Its volume and area are exact for that shape. Only the soma's
+  center is added, not its outline, so results do not depend on how a file writes its soma.
 - The **2D hull** is the smallest convex outline around the same points after
   dropping Z.
 - **Sphericity** is the surface area of a sphere with the hull's volume, divided
@@ -164,9 +181,15 @@ and turn back? Direct branches reach far with little cable.
   Toolbox. Cable is sorted into 24 equal bins of root angle, and a 3D von Mises
   distribution is fitted to them by least squares. The TREES Toolbox first redraws the
   cell with points 1 µm apart, so its values can differ slightly.
+- A simpler formula could get κ directly from the average direction. We use the fit so
+  that values can be compared with published ones.
 
 Centripetal bias varies widely between similar cells, especially when it is large. Mean
 root angle is steadier, so look at both.
+
+!!! warning "X, Y and Z must use the same units"
+    Making a whole cell larger or smaller does not change its root angles. Stretching only
+    some axes does. If a file has X and Y in pixels but Z in µm, both measurements are wrong.
 
 ## Sholl analysis
 
@@ -238,7 +261,8 @@ end up.
 - The **local angle** is measured at the fork, between the first point along each
   branch.
 - The **remote angle** is measured at the fork, between the last point of each
-  branch: its next fork, its tip, or where its SWC type changes.
+  branch: its next fork, its tip, or where its SWC type changes. Mean branch length
+  does not stop at a change of type, so the two can end at different points.
 - Only forks into exactly two branches are measured. Forks inside the soma are
   skipped.
 - Local angles depend on how closely points are spaced near the fork, so be careful
