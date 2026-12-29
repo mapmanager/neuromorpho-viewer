@@ -9,7 +9,7 @@ import {
   BOUNDARY_TOLERANCE_UM, distanceAt, incidentSide, interiorCrossings, norm,
   openingAngle, radialSegment, subtract,
 } from "./geometry.ts";
-import { countBranching } from "./branching.ts";
+import { measureBranching } from "./branching.ts";
 import { compartmentFilter } from "./compartments.ts";
 import { convexHull, maxDiameter, projectedAreaXY } from "./hull.ts";
 import { rootAngles } from "./root-angles.ts";
@@ -38,7 +38,7 @@ export function cellMorphology(morphology: Morphology, cellId: string, options: 
     }
     return high - low;
   };
-  const branching = countBranching(morphology, soma, codes);
+  const branching = measureBranching(morphology, soma, codes);
   const cable = cableLength(morphology, codes);
   const angles = rootAngles(neuriteEdges(morphology, codes)
     .flatMap(({ parent, child }) => radialSegment(parent.point, child.point, soma.center) ?? []));
@@ -50,6 +50,10 @@ export function cellMorphology(morphology: Morphology, cellId: string, options: 
     first_order_process_count: branching.firstOrderProcesses,
     second_order_process_count: branching.secondOrderProcesses,
     branch_points_per_primary: branching.primaryProcesses ? branching.branchPoints / branching.primaryProcesses : null,
+    max_branch_order: branching.maxOrder,
+    mean_branch_length_um: branching.meanBranchLengthUm,
+    mean_tortuosity: branching.meanTortuosity,
+    partition_asymmetry: branching.partitionAsymmetry,
     cable_length_per_primary_um: branching.primaryProcesses ? cable / branching.primaryProcesses : null,
     tip_count: branching.tips,
     soma_zone_fork_count: branching.somaZoneForks,

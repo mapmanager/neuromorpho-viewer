@@ -51,6 +51,10 @@ OURS = {
     "Process area": ("cell_morphology", "process_area_um2"),
     "Branch points": ("cell_morphology", "branch_point_count"),
     "Tips": ("cell_morphology", "tip_count"),
+    "Maximum branch order": ("cell_morphology", "max_branch_order"),
+    "Mean branch length": ("cell_morphology", "mean_branch_length_um"),
+    "Mean tortuosity": ("cell_morphology", "mean_tortuosity"),
+    "Partition asymmetry": ("cell_morphology", "partition_asymmetry"),
     "Y extent": ("cell_morphology", "extent_y_um"),
     "Sholl crossings": ("sholl_crossings", "crossing_count"),
     "Tip path length": ("terminal_path_lengths", "path_length_um"),
@@ -98,7 +102,7 @@ def run_package(folder: Path, sholl_step: float) -> dict[str, pd.DataFrame]:
     return {name: rows[rows.compartment == "All"] if "compartment" in rows else rows for name, rows in tables.items()}
 
 
-def with_neurom(path: Path, center: list[float], radii: list[float]) -> Values:
+def with_neurom(path: Path, center: list[float], radii: list[float]) -> tuple[Values, Values]:
     """Measure one cell with NeuroM.
 
     Args:
@@ -107,24 +111,34 @@ def with_neurom(path: Path, center: list[float], radii: list[float]) -> Values:
         radii: Radii of the Sholl spheres, in µm.
 
     Returns:
-        Values keyed by measure.
+        Values keyed by measure, and the branch means without branches that have no length.
     """
     cell = neurom.load_morphology(path)
+    lengths, tortuosities = (np.array(neurom.get(name, cell)) for name in ("section_lengths", "section_tortuosity"))
+    has_length = lengths > 0
+    without_empty = {
+        "Mean branch length": lengths[has_length].mean(), "Mean tortuosity": tortuosities[has_length].mean(),
+    }
     return {
         "Cable length": neurom.get("total_length", cell),
         "Process area": neurom.get("total_area", cell),
         "Branch points": neurom.get("number_of_forking_points", cell),
         "Tips": neurom.get("number_of_leaves", cell),
+        "Maximum branch order": np.max(neurom.get("section_branch_orders", cell)),
+        "Mean branch length": lengths.mean(),
+        "Mean tortuosity": tortuosities.mean(),
+        # The measure of Van Pelt et al. (1992), as ours. NeuroM's default is a variant of it.
+        "Partition asymmetry": np.mean(neurom.get("partition_asymmetry", cell, method="uylings")),
         "Y extent": neurom.get("total_height", cell),
         "Sholl crossings": neurom.get("sholl_crossings", cell, center=np.array(center), radii=radii),
         "Tip path length": neurom.get("terminal_path_lengths", cell),
         "Local fork angle": neurom.get("local_bifurcation_angles", cell),
         "Remote fork angle": neurom.get("remote_bifurcation_angles", cell),
-    }
+    }, without_empty
 
 
 def with_navis(path: Path, center: list[float], radii: list[float]) -> tuple[Values, np.ndarray]:
-    """Measure one cell with NAVis, which has no remote fork angle.
+    """Measure one cell with NAVis, which lacks some of the measures.
 
     Args:
         path: SWC file.
@@ -140,11 +154,14 @@ def with_navis(path: Path, center: list[float], radii: list[float]) -> tuple[Val
     distances = navis.dist_to_root(cell, weight="weight")
     # NAVis treats radii as the edges of shells, so the first shell needs an inner edge.
     sholl = navis.sholl_analysis(cell, radii=[0, *radii], center=center)
+    segments = navis.segment_analysis(cell)
     return {
         "Cable length": cell.cable_length,
         "Process area": cell.surface_area,
         "Branch points": cell.n_branches,
         "Tips": cell.n_leafs,
+        "Mean branch length": segments.length.mean(),
+        "Mean tortuosity": segments.tortuosity.mean(),
         "Y extent": cell.extents[1],
         "Sholl crossings": sholl.intersections,
         "Tip path length": [distances[tip] for tip in cell.nodes.node_id[cell.nodes.type == "end"]],
@@ -207,8 +224,17 @@ def compare_cell(path: Path, info: pd.Series, tables: dict[str, pd.DataFrame]) -
     navis_rows = pair({**ours, "Local fork angle": ours["Local fork angle"][~at_first]}, theirs)
     missing = navis_rows.ours - navis_rows.theirs
     first_fork = (navis_rows.measure == "Branch points") & (missing > 0) & (missing == forks[at_first].nunique())
+    theirs, without_empty = with_neurom(path, center, radii)
+    neurom_rows = pair(ours, theirs).assign(library="NeuroM", reason="")
+    # A fork at the first point of a process has no branch before it. NeuroM averages in
+    # one of length 0. The reason is given only if leaving that out removes the difference.
+    for measure, value in without_empty.items():
+        row = neurom_rows.measure == measure
+        same = np.isclose(neurom_rows.ours[row], value, rtol=TOLERANCE, atol=0)
+        if same.all() and not np.isclose(theirs[measure], value, rtol=1e-9):
+            neurom_rows.loc[row, "reason"] = "branch without length"
     rows = pd.concat([
-        pair(ours, with_neurom(path, center, radii)).assign(library="NeuroM", reason=""),
+        neurom_rows,
         navis_rows.assign(library="NAVis", reason=np.where(first_fork, "fork at first point", "")),
     ], ignore_index=True)
     # Both libraries test only the ends of a segment, so they miss one that enters and

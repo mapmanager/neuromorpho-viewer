@@ -76,6 +76,17 @@ split. More forks mean a more complex cell.
   makes is counted.
 - A **tip** is a point outside the soma with nothing after it.
 - **Cable length per primary** is cable length divided by primary processes.
+- **Maximum branch order** is the most forks between the soma and any tip.
+- **Mean branch length** averages the stretches of cable between one fork and the next,
+  and from the last fork to a tip. The first stretch starts at the soma's edge.
+- **Mean tortuosity** averages each stretch's length divided by the straight line between
+  its ends. 1 is perfectly straight. It rises when points are closely spaced and jittery,
+  so compare cells traced in the same way.
+- **Partition asymmetry** shows how unevenly tips are shared at forks. At each two-way
+  fork, with *a* tips beyond one branch and *b* beyond the other, it is
+  |*a* − *b*| / (*a* + *b* − 2), or 0 if both are 1. The value is the mean over those
+  forks, as in [Van Pelt and others (1992)](https://doi.org/10.1007/BF02459929). 0 is
+  perfectly even, and 1 means every fork splits off a single tip.
 
 !!! note "Naming differs between papers"
     Some papers call the branches leaving the soma first-order. Check the

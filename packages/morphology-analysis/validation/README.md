@@ -70,8 +70,8 @@ Git ignores `tmp/`, so you can delete it at any time.
 ## Reading the output
 
 The summary counts the values that differ, and how many of those have a known reason.
-Two are known: NAVis does not count a fork at the first point of a tree, and both
-libraries miss a segment that crosses a sphere twice.
+Three are known: NAVis does not count a fork at the first point of a tree, NeuroM averages
+in a branch of length 0 there, and both libraries miss a segment that crosses a sphere twice.
 
 Any other difference, or a cell that could not be compared, is listed at the end and
 the script exits with an error. The values are saved first, so you can still plot them.

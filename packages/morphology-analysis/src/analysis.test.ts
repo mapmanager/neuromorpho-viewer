@@ -111,6 +111,10 @@ test("measures each compartment as if the others were absent", () => {
   // Every radius is 1, so area is 2π times length and adds up like it.
   values("process_area_um2").forEach((area, index) => close(area, 2 * Math.PI * [99, 29, 30, 40, 70][index]));
   assert.deepEqual(values("cable_length_per_primary_um"), [49.5, 29, 30, 40, 35]);
+  // Point 2 is a fork at the very start of its process, which leaves no branch before it.
+  assert.deepEqual(values("mean_branch_length_um"), [99 / 7, 29 / 3, 10, 40, 70 / 4]);
+  assert.deepEqual(values("max_branch_order"), [2, 1, 1, 0, 1]);
+  assert.deepEqual(values("partition_asymmetry"), [0, 0, 0, null, 0]);
   const count = (table: AnalysisTable) => table.rows.length;
   assert.deepEqual(compartments.map(compartmentCodes => count(bifurcationAngles(tree, "parts", { compartmentCodes }))), [3, 1, 1, 0, 1]);
   assert.deepEqual(compartments.map(compartmentCodes => count(terminalPathLengths(tree, "parts", { compartmentCodes }))), [5, 2, 2, 1, 3]);
@@ -309,4 +313,41 @@ test("reports a radius repeated on most points, but not in short tracings", () =
   assert.deepEqual(codes([1, 2, 3, 4, 5, 0.5, 0.5, 0.5, 0.5, 0.5]), []);
   assert.deepEqual(codes([1, 1, 1, 1, 1]), []);
   assert.deepEqual(codes(new Array(10).fill(0)), ["zero_radii"]);
+});
+
+/** Maximum order, mean branch length, mean tortuosity and partition asymmetry. */
+const branchValues = (row: ReturnType<typeof attached>) =>
+  [row.max_branch_order, row.mean_branch_length_um, row.mean_tortuosity, row.partition_asymmetry];
+
+test("averages branches from fork to fork, without the line from the soma", () => {
+  // A bent branch, 7 µm long but 5 µm straight, forks into a tip and a branch that forks again.
+  const cell = attached("2 3 10 0 0 1 1", "3 3 13 0 0 1 2", "4 3 13 4 0 1 3", "5 3 13 14 0 1 4",
+    "6 3 23 4 0 1 4", "7 3 23 14 0 1 6", "8 3 43 4 0 1 6");
+  const [order, length, tortuosity, asymmetry] = branchValues(cell);
+  assert.equal(order, 2);
+  close(length, (7 + 10 + 10 + 10 + 20) / 5);
+  close(tortuosity, (7 / 5 + 4) / 5);
+  // The first fork splits its tips 1 and 2, and the second 1 and 1.
+  assert.equal(asymmetry, 0.5);
+  assert.deepEqual(branchValues(attached()), [null, null, null, null]);
+  // A closed loop has a length but no straight line.
+  assert.deepEqual(branchValues(attached("2 3 10 0 0 1 1", "3 3 20 0 0 1 2", "4 3 10 0 0 1 3")), [0, 20, null, null]);
+});
+
+test("starts branches at the edge of the soma zone when there is no soma", () => {
+  const tree = parseSwc("1 6 0 0 0 1 -1\n2 6 4 0 0 1 1\n3 6 10 0 0 1 2\n4 6 20 0 0 1 3");
+  const lengths = [5, 0].map(somaZoneUm => cellMorphology(tree, "zone", { somaZoneUm }).rows[0].mean_branch_length_um);
+  // From the last point inside the zone, or from the root without a zone.
+  assert.deepEqual(lengths, [16, 20]);
+});
+
+test("measures partition asymmetry from tips, at two-way forks only", () => {
+  /** A cell whose forks are given as parents, with every point at a different place. */
+  const asymmetry = (...parents: number[]) =>
+    attached("2 3 10 0 0 1 1", ...parents.map((parent, index) => `${index + 3} 3 ${10 + index} ${index + 1} 0 1 ${parent}`)).partition_asymmetry;
+  // Two tips against three: the forks score 1/3, 0, 1 and 0.
+  close(asymmetry(2, 2, 3, 3, 4, 4, 7, 7), (1 / 3 + 0 + 1 + 0) / 4);
+  // A three-way fork is not scored, but its three tips count at the fork before it.
+  close(asymmetry(2, 2, 3, 3, 3, 4, 4), (1 / 3 + 0) / 2);
+  assert.equal(asymmetry(2, 2, 2), null);
 });

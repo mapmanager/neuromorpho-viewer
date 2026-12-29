@@ -82,7 +82,9 @@ and `cohortCompartments(trees)` to list the groups worth measuring in a cohort.
 process area, convex hull measurements, extents and root angles. A primary process leaves the soma, or
 another compartment when only one is measured. Each
 fork adds one order, so second-order processes come after two forks. A fork into
-three or more counts as one branch point. The hull covers every neurite sample
+three or more counts as one branch point. Branch length and tortuosity are means over
+the cable between forks. Partition asymmetry follows Van Pelt et al. (1992), from tips
+at two-way forks only. The hull covers every neurite sample
 plus the soma center. 3D hull values are null for a flat tracing. Process area is
 null when every radius is zero. Centripetal bias is the 24-bin fit of the TREES Toolbox.
 

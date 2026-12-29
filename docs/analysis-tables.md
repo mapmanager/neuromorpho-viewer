@@ -77,6 +77,10 @@ See [how branching is counted](algorithms.md#branching) and
 | Second-order processes | `second_order_process_count` | Branches after two forks. |
 | Branch points per primary | `branch_points_per_primary` | Branch points divided by primary processes. Empty if there are no primary processes. |
 | Cable length per primary | `cable_length_per_primary_um` | Cable length divided by primary processes, in µm. Empty if there are no primary processes. |
+| Maximum branch order | `max_branch_order` | Most forks between the soma and any tip. |
+| Mean branch length | `mean_branch_length_um` | Average length between forks, or from a fork to a tip, in µm. |
+| Mean tortuosity | `mean_tortuosity` | How winding those stretches are, on average. 1 is perfectly straight. |
+| Partition asymmetry | `partition_asymmetry` | How unevenly tips are shared at two-way forks. 0 is perfectly even, and 1 is the most uneven. Empty if there are no two-way forks. |
 | Tips | `tip_count` | Branch endings outside the soma. |
 | Compartment | `compartment` | [Part of the cell](#compartments) the row describes. |
 | Soma zone forks | `soma_zone_fork_count` | Forks left out because they are [inside the soma zone](algorithms.md#the-soma). A check on the data, not a biological measurement. |

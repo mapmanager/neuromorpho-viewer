@@ -60,6 +60,58 @@ def root_angles(starts: np.ndarray, ends: np.ndarray) -> tuple[float, float]:
     return float(np.average(angles, weights=weights)), float(min(fits, key=lambda fit: fit.cost).x[0])
 
 
+def branch_shape(
+    starts: list[int], following: dict[int, list[int]], first: dict[int, int], point: dict[int, np.ndarray]
+) -> dict[str, float | None]:
+    """Measure branches between forks, one whole branch at a time.
+
+    Args:
+        starts: First sample of each process.
+        following: Next samples of each sample.
+        first: Sample where the cable of each process begins: its start, or the sample before it.
+        point: Position of each sample.
+
+    Returns:
+        Maximum order, mean branch length and tortuosity, and partition asymmetry.
+    """
+    lengths, ratios, asymmetries, deepest = [], [], [], None
+    # Each entry is a branch: its order, and its samples so far.
+    stack = [(0, [first[start], start] if first[start] != start else [start]) for start in starts]
+    endings: dict[int, int] = {}
+    order_seen = []
+    while stack:
+        order, path = stack.pop()
+        deepest = max(deepest or 0, order)
+        while len(following[path[-1]]) == 1:
+            path.append(following[path[-1]][0])
+        line = np.array([point[i] for i in path])
+        length = np.linalg.norm(np.diff(line, axis=0), axis=1).sum()
+        span = np.linalg.norm(line[-1] - line[0])
+        lengths += [length] if length > 0 else []
+        ratios += [length / span] if span > 0 else []
+        end = path[-1]
+        order_seen.append(end)
+        stack += [(order + 1, [end, child]) for child in following[end]]
+
+    def next_end(node: int) -> int:
+        """Follow one branch to the fork or tip at its end."""
+        while len(following[node]) == 1:
+            node = following[node][0]
+        return node
+
+    for end in reversed(order_seen):
+        counts = [endings[next_end(child)] for child in following[end]]
+        endings[end] = sum(counts) or 1
+        if len(counts) == 2:
+            asymmetries.append(abs(counts[0] - counts[1]) / max(1, sum(counts) - 2))
+    return {
+        "max_branch_order": deepest,
+        "mean_branch_length_um": np.mean(lengths) if lengths else None,
+        "mean_tortuosity": np.mean(ratios) if ratios else None,
+        "partition_asymmetry": np.mean(asymmetries) if asymmetries else None,
+    }
+
+
 def measure(path: Path, codes: list[int] | None) -> dict[str, float | None]:
     """Measure one SWC file with the package's documented soma rules.
 
@@ -118,6 +170,8 @@ def measure(path: Path, codes: list[int] | None) -> dict[str, float | None]:
     )
     ends = [np.array([point[end] - center for end in side]) for side in zip(*edges)]
     mean_angle, bias = root_angles(*ends) if cable else (None, None)
+    following = {i: [c for c in children[i] if c in neurites] for i in neurites}
+    first = {i: i if i == root or kind[parent[i]] == 1 else parent[i] for i in starts}
     cloud = np.array([point[i] for i in ids if i in neurites] + [center])
     result: dict[str, float | None] = {
         "primary_process_count": len(starts),
@@ -125,6 +179,7 @@ def measure(path: Path, codes: list[int] | None) -> dict[str, float | None]:
         "first_order_process_count": by_order[1],
         "second_order_process_count": by_order[2],
         "tip_count": tips,
+        **branch_shape(starts, following, first, point),
         "soma_zone_fork_count": 0 if has_soma else sum(sum(c in neurites for c in children[i]) > 1 for i in soma),
         "cable_length_um": cable,
         "cable_length_per_primary_um": cable / len(starts) if starts else None,

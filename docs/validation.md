@@ -17,7 +17,7 @@ All 742 cells of three papers on NeuroMorpho.Org:
 
 ## The results
 
-[![Nine measurements from this package plotted against NeuroM and NAVis, with the difference from each library below](images/validation.png)](images/validation.png)
+[![Thirteen measurements from this package plotted against NeuroM and NAVis, with the difference from each library below](images/validation.png)](images/validation.png)
 
 Each point in a large plot is one value, from this package and from a library. Points on
 the line agree. The two strips below show the library's value minus ours. Most axes are
@@ -27,6 +27,10 @@ logarithmic, because microglia are so much smaller than neurons.
 |---|---|---|
 | Tips | Identical | Identical |
 | Branch points | Identical | 1 to 3 lower in 259 of 742 cells |
+| Maximum branch order | Identical | Not in NAVis |
+| Mean branch length | Lower in 259 of 742 cells | Identical |
+| Mean tortuosity | Lower in the same cells | Identical |
+| Partition asymmetry | Identical | Not in NAVis |
 | Sholl crossings | 2 lower in 9 of 7,416 counts | 2 lower in the same 9 counts |
 | Cable length, tip path length, Y extent | Within 0.002 µm | Within 0.008 µm |
 | Process area | Within 0.03 µm² (0.0002%) | Within 0.0002 µm² |
@@ -40,6 +44,10 @@ These are choices about what to count, not errors in any of the three.
 - **Forks at the first point.** NAVis does not count a fork at the very first point of a
   tree, or measure its angle. This package and NeuroM do. It shows most in PMID
   `39576005`, whose files start at a neurite point and not at a soma.
+- **Branches without length.** A fork at the first point has no branch before it. NeuroM
+  averages in a branch of length 0 there, which lowers its mean branch length and
+  tortuosity. This package and NAVis do not. Leaving those branches out of NeuroM's
+  averages removed the difference in every one of these cells.
 - **Segments that cross a sphere twice.** A straight segment can dip into a Sholl sphere
   and out again. This package counts both crossings. NeuroM and NAVis look only at the
   segment's two ends, so they count none.
@@ -62,6 +70,9 @@ No SWC file was changed or left out. Three settings put the programs on equal te
 The last setting matters because of one file. In `GP-III-3-1-PY_C12` of PMID `25980955`,
 every process lies about 1,690 µm deeper than the soma, though the cell is only 45 µm
 across. This is probably an error in the file. The cell is included.
+
+NeuroM offers two kinds of partition asymmetry. We used its `uylings` option, which has the
+same definition as ours. Its default gives somewhat different numbers.
 
 Tips and forks have no shared names, so they were matched by sorting the values within
 each cell. Only whole cells were compared, not [compartments](analysis-tables.md#compartments).

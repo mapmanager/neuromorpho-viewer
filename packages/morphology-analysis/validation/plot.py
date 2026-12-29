@@ -30,6 +30,10 @@ MEASURES = {
     "Process area": ("µm²", "log", 1e-3),
     "Branch points": ("", "log", 2.5),
     "Tips": ("", "log", 2.5),
+    "Maximum branch order": ("", "linear", 2.5),
+    "Mean branch length": ("µm", "log", 1e-3),
+    "Mean tortuosity": ("", "linear", 1e-3),
+    "Partition asymmetry": ("", "linear", 1e-3),
     "Y extent": ("µm", "log", 1e-3),
     # Counts can be 0, which a plain log axis cannot show.
     "Sholl crossings": ("", "symlog", 2.5),
@@ -98,9 +102,9 @@ def main() -> None:
     rows = pd.read_csv(values, dtype={"pmid": str}, keep_default_na=False)
     colors = dict(zip(rows.pmid.unique(), COLORS))
 
-    figure = plt.figure(figsize=(11, 18), layout="constrained")
-    blocks = figure.subfigures(3, 3, hspace=0.03).flat
-    for block, (measure, (unit, scale, smallest)) in zip(blocks, MEASURES.items(), strict=True):
+    figure = plt.figure(figsize=(14, 24), layout="constrained")
+    blocks = figure.subfigures(4, 4, hspace=0.03).flat
+    for block, (measure, (unit, scale, smallest)) in zip(blocks, MEASURES.items()):
         part = rows[rows.measure == measure]
         # Both strips share one height, so the libraries can be compared by eye.
         limit = max(smallest, 1.2 * part.difference.abs().max())
