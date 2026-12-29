@@ -6,6 +6,8 @@ import {
   bifurcationAngles, cellMorphology, checkSwc, cohortCompartments, compartmentName, parseSwc, radialCableLength, resolveRadialGrid, shollCrossings, terminalPathLengths,
   parameterSchemas, type AnalysisTable,
 } from "./index.ts";
+import { radialSegment } from "./geometry.ts";
+import { rootAngles } from "./root-angles.ts";
 
 const chord = parseSwc("1 6 -2 0 0 1 -1\n2 6 2 0 0 1 1");
 const fork = parseSwc([
@@ -106,6 +108,9 @@ test("measures each compartment as if the others were absent", () => {
   assert.deepEqual(values("tip_count"), [5, 2, 2, 1, 3]);
   assert.deepEqual(values("cable_length_um"), [99, 29, 30, 40, 70]);
   assert.deepEqual(values("extent_x_um"), [30, 10, 30, 0, 30]);
+  // Every radius is 1, so area is 2π times length and adds up like it.
+  values("process_area_um2").forEach((area, index) => close(area, 2 * Math.PI * [99, 29, 30, 40, 70][index]));
+  assert.deepEqual(values("cable_length_per_primary_um"), [49.5, 29, 30, 40, 35]);
   const count = (table: AnalysisTable) => table.rows.length;
   assert.deepEqual(compartments.map(compartmentCodes => count(bifurcationAngles(tree, "parts", { compartmentCodes }))), [3, 1, 1, 0, 1]);
   assert.deepEqual(compartments.map(compartmentCodes => count(terminalPathLengths(tree, "parts", { compartmentCodes }))), [5, 2, 2, 1, 3]);
@@ -248,4 +253,60 @@ test("the SWC check reports unusual files without changing them", () => {
   assert.deepEqual(codes("1 3 0 0 0 1 -1\n2 1 2 0 0 1 1\n3 3 4 0 1 1 2"), ["root_outside_soma"]);
   assert.deepEqual(codes("1 6 0 0 0 0 -1\n2 6 0 0 0 1 1\n3 6 3 0 0 1 2"), ["flat", "zero_length_segments", "zero_radii"]);
   assert.deepEqual(codes("1 1 0 0 0 1 -1"), ["no_neurites"]);
+});
+
+/** One per-cell row for branches attached to a soma point at the origin. */
+const attached = (...points: string[]) =>
+  cellMorphology(parseSwc(["1 1 0 0 0 5 -1", ...points].join("\n")), "attached").rows[0];
+const close = (actual: unknown, expected: number, tolerance = 1e-9) =>
+  assert.ok(typeof actual === "number" && Math.abs(actual - expected) <= tolerance, `${actual} is not ${expected}`);
+
+test("sums process area over tapered tubes, and cable length per primary process", () => {
+  // A cone from radius 4 to 1 with a slant of 5, then a cylinder. The line from the soma is not included.
+  const cell = attached("2 3 10 0 0 4 1", "3 3 14 0 0 1 2", "4 3 20 0 0 1 3", "5 3 -10 0 0 1 1", "6 3 -20 0 0 1 5");
+  close(cell.process_area_um2, Math.PI * (5 * 5 + 2 * 6 + 2 * 10));
+  assert.equal(cell.cable_length_per_primary_um, 10);
+  assert.equal(attached("2 3 10 0 0 0 1", "3 3 20 0 0 0 2").process_area_um2, null);
+  close(attached("2 3 10 0 0 0 1", "3 3 20 0 0 1 2").process_area_um2, Math.PI * Math.hypot(10, 1));
+  const empty = attached();
+  assert.deepEqual([empty.process_area_um2, empty.cable_length_per_primary_um, empty.mean_root_angle_rad, empty.centripetal_bias],
+    [0, null, null, null]);
+});
+
+test("measures root angles exactly, whatever the spacing of the points", () => {
+  close(attached("2 3 10 0 0 1 1", "3 3 20 0 0 1 2").mean_root_angle_rad, 0);
+  // Toward the soma, as after a hairpin turn.
+  const inward = attached("2 3 20 0 0 1 1", "3 3 10 0 0 1 2");
+  close(inward.mean_root_angle_rad, Math.PI);
+  assert.ok(Number(inward.centripetal_bias) < 0);
+  // Past the soma, 10 µm away at the nearest point: the angle falls from 90° to 45°.
+  const past = attached("2 3 10 0 0 1 1", "3 3 10 10 0 1 2");
+  close(past.mean_root_angle_rad, Math.PI / 4 + Math.log(2) / 2);
+  const split = attached("2 3 10 0 0 1 1", "3 3 10 1 0 1 2", "4 3 10 7 0 1 3", "5 3 10 10 0 1 4");
+  close(split.mean_root_angle_rad, Number(past.mean_root_angle_rad));
+  close(split.centripetal_bias, Number(past.centripetal_bias), 1e-5);
+  // The whole line through the soma is half straight back and half straight out.
+  close(attached("2 3 -10 0 0 1 1", "3 3 10 0 0 1 2").mean_root_angle_rad, Math.PI / 2);
+});
+
+test("recovers the centripetal bias that root angles were drawn from", () => {
+  for (const bias of [-2, 0, 0.5, 2, 5, 15]) {
+    const count = 20_000;
+    const segments = Array.from({ length: count }, (_, index) => {
+      // The angle at an even step through the distribution, on a very short segment far from the soma.
+      const u = (index + 0.5) / count;
+      const cosine = bias === 0 ? 2 * u - 1 : 1 + Math.log(u + (1 - u) * Math.exp(-2 * bias)) / bias;
+      return radialSegment([1000, 0, 0], [1000 + 1e-3 * cosine, 1e-3 * Math.sqrt(1 - cosine ** 2), 0], [0, 0, 0])!;
+    });
+    close(rootAngles(segments)!.centripetalBias, bias, 0.02 * Math.max(1, Math.abs(bias)));
+  }
+});
+
+test("reports a radius repeated on most points, but not in short tracings", () => {
+  const line = (radii: number[]) => parseSwc(radii.map((radius, index) => `${index + 1} 6 ${index} 0 ${index % 2} ${radius} ${index || -1}`).join("\n"));
+  const codes = (radii: number[]) => checkSwc(line(radii)).warnings.map(warning => warning.code);
+  assert.deepEqual(codes([1, 2, 3, 4, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]), ["repeated_radius"]);
+  assert.deepEqual(codes([1, 2, 3, 4, 5, 0.5, 0.5, 0.5, 0.5, 0.5]), []);
+  assert.deepEqual(codes([1, 1, 1, 1, 1]), []);
+  assert.deepEqual(codes(new Array(10).fill(0)), ["zero_radii"]);
 });

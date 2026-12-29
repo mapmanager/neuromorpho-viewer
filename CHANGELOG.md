@@ -6,6 +6,8 @@ What changed in each release, for people who use the viewer or its analysis.
 
 ### Added
 
+- Measure process area, cable length per primary process, mean root angle and centripetal bias for each cell.
+- Get a warning when most points in a file share one radius, because process area may then not reflect real thickness.
 - Install the viewer as an app, with its own window and icon.
 - Use the viewer, plots and example without internet after the first visit. Loading cells from NeuroMorpho.Org and reading the docs still need it.
 - Take a guided tour of the viewer from the start screen, the Info panel or the docs.

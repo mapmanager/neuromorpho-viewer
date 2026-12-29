@@ -114,7 +114,7 @@ build, so rerun them when an analysis changes. Build the package first:
 npm run build --prefix packages/morphology-analysis
 ```
 
-**NeuroM and NAVis.** Compares eight measurements with each library's own functions and
+**NeuroM and NAVis.** Compares nine measurements with each library's own functions and
 redraws the figure in [Validation](validation.md). Missing cells are downloaded, and it
 takes about a minute. Add `--draft` to both commands for a quick look at fewer cells:
 

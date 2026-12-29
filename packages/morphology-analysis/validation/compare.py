@@ -48,6 +48,7 @@ CENTER = ["soma_x_um", "soma_y_um", "soma_z_um"]
 # Measure, then the table and column holding ours.
 OURS = {
     "Cable length": ("cell_morphology", "cable_length_um"),
+    "Process area": ("cell_morphology", "process_area_um2"),
     "Branch points": ("cell_morphology", "branch_point_count"),
     "Tips": ("cell_morphology", "tip_count"),
     "Y extent": ("cell_morphology", "extent_y_um"),
@@ -111,6 +112,7 @@ def with_neurom(path: Path, center: list[float], radii: list[float]) -> Values:
     cell = neurom.load_morphology(path)
     return {
         "Cable length": neurom.get("total_length", cell),
+        "Process area": neurom.get("total_area", cell),
         "Branch points": neurom.get("number_of_forking_points", cell),
         "Tips": neurom.get("number_of_leaves", cell),
         "Y extent": neurom.get("total_height", cell),
@@ -140,6 +142,7 @@ def with_navis(path: Path, center: list[float], radii: list[float]) -> tuple[Val
     sholl = navis.sholl_analysis(cell, radii=[0, *radii], center=center)
     return {
         "Cable length": cell.cable_length,
+        "Process area": cell.surface_area,
         "Branch points": cell.n_branches,
         "Tips": cell.n_leafs,
         "Y extent": cell.extents[1],

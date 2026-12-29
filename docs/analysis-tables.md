@@ -76,6 +76,7 @@ See [how branching is counted](algorithms.md#branching) and
 | First-order processes | `first_order_process_count` | Branches after one fork. |
 | Second-order processes | `second_order_process_count` | Branches after two forks. |
 | Branch points per primary | `branch_points_per_primary` | Branch points divided by primary processes. Empty if there are no primary processes. |
+| Cable length per primary | `cable_length_per_primary_um` | Cable length divided by primary processes, in µm. Empty if there are no primary processes. |
 | Tips | `tip_count` | Branch endings outside the soma. |
 | Compartment | `compartment` | [Part of the cell](#compartments) the row describes. |
 | Soma zone forks | `soma_zone_fork_count` | Forks left out because they are [inside the soma zone](algorithms.md#the-soma). A check on the data, not a biological measurement. |
@@ -85,6 +86,7 @@ See [how branching is counted](algorithms.md#branching) and
 | Measurement | Column | Units | Meaning |
 |---|---|---|---|
 | Cable length | `cable_length_um` | µm | Total length of all branches. |
+| Process area | `process_area_um2` | µm² | Surface area of all branches, without the soma. Empty if the file gives no thickness. |
 | 2D hull area | `projected_area_um2` | µm² | Area of the tightest convex outline around the cell in XY, ignoring Z. |
 | 3D hull volume | `hull_volume_um3` | µm³ | Volume of the 3D convex hull, the tightest wrapping around the cell. |
 | 3D hull surface area | `hull_area_um2` | µm² | Surface area of the 3D convex hull. |
@@ -96,6 +98,11 @@ See [how branching is counted](algorithms.md#branching) and
 | Soma to 3D hull centroid | `centroid_distance_um` | µm | Distance from the soma to the middle of the 3D hull. Larger means the cell is more one-sided. |
 | Cable density | `cable_density_mm_per_mm3` | mm/mm³ | Cable length divided by 3D hull volume. |
 
+!!! warning "Process area needs measured thickness"
+    Many files give most points the same radius, which may be a default of the tracing
+    software. The viewer warns about them. See
+    [thickness that was not measured](swc-format.md#thickness-that-was-not-measured).
+
 The 3D hull measurements and cable density are empty for a completely flat tracing,
 which has no volume. The 2D hull area is still measured.
 
@@ -104,6 +111,15 @@ which has no volume. The 2D hull area is still measured.
     often shrinks in depth. Z extent, the 3D hull and cable density can then reflect
     the slice as much as the cell. The 2D hull area ignores Z, so it is the safer
     comparison. See [2D or 3D hull](algorithms.md#2d-or-3d-hull).
+
+### Direction
+
+| Measurement | Column | Units | Meaning |
+|---|---|---|---|
+| Mean root angle | `mean_root_angle_rad` | rad | How far branches point away from straight out, on average. 0 is straight out from the soma. |
+| Centripetal bias | `centripetal_bias` | None | How closely branches keep to straight out. Larger is more direct. |
+
+See [how root angles are measured](algorithms.md#root-angles).
 
 ## Sholl
 

@@ -79,11 +79,12 @@ for all neurites. Each row names its group in `compartment`. Use one call per gr
 and `cohortCompartments(trees)` to list the groups worth measuring in a cohort.
 
 `cellMorphology` returns one row per cell with branching counts, cable length,
-convex hull measurements and extents. A primary process leaves the soma, or
+process area, convex hull measurements, extents and root angles. A primary process leaves the soma, or
 another compartment when only one is measured. Each
 fork adds one order, so second-order processes come after two forks. A fork into
 three or more counts as one branch point. The hull covers every neurite sample
-plus the soma center. 3D hull values are null for a flat tracing.
+plus the soma center. 3D hull values are null for a flat tracing. Process area is
+null when every radius is zero. Centripetal bias is the 24-bin fit of the TREES Toolbox.
 
 Sholl uses a 1e-9 µm boundary tolerance and
 identifies shared crossings by SWC node ID. Coincident samples preserve their
@@ -113,7 +114,7 @@ measurement, and each table records what was used.
 
 `checkSwc` reports how a file writes its soma and warns about distant processes,
 separate soma groups, a root outside the soma, missing neurites, flat tracings,
-zero-length segments and zero radii. Warnings never change the data.
+zero-length segments, zero radii and one radius repeated on most samples. Warnings never change the data.
 
 ## Saving results
 

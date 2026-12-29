@@ -5,7 +5,8 @@ language, followed by the details for anyone who needs to reproduce or compare
 results. Pictures show how the viewer first plots each table. Click one to enlarge it.
 
 All analyses treat a cell as a skeleton: straight lines joining the points in the
-SWC file. They measure positions and lengths in 3D. Branch thickness is not used.
+SWC file. They measure positions and lengths in 3D. Only [process area](#size-and-convex-hull)
+uses branch thickness.
 
 ## Settings
 
@@ -56,7 +57,7 @@ compared separately. When files label them, each part is measured on its own.
 - The hull of a part holds that part's points and the soma's center.
 - Tip path lengths always run back to the soma, through other parts if needed.
 
-Cable length, tips and Sholl crossings of the separate parts add up to **All**.
+Cable length, process area, tips and Sholl crossings of the separate parts add up to **All**.
 Hull measurements do not, because hulls overlap.
 
 ## Branching
@@ -74,6 +75,7 @@ split. More forks mean a more complex cell.
 - A fork into three or more branches is one branch point, but every branch it
   makes is counted.
 - A **tip** is a point outside the soma with nothing after it.
+- **Cable length per primary** is cable length divided by primary processes.
 
 !!! note "Naming differs between papers"
     Some papers call the branches leaving the soma first-order. Check the
@@ -91,6 +93,9 @@ large one.
 **Details.**
 
 - **Cable length** adds the length of every line between neighboring points.
+- **Process area** is the surface area of the same cable. Each line is a tube that
+  tapers between the radii of its two points, without its ends. The soma is left out.
+  It is only as good as [the thickness in the file](swc-format.md#thickness-that-was-not-measured).
 - The **3D hull** is the smallest convex shape holding every point of every branch,
   plus the soma's center. Its volume and area are exact for that shape.
 - The **2D hull** is the smallest convex outline around the same points after
@@ -127,6 +132,30 @@ do not depend on orientation.
 
 Published 2D hull areas may leave out the axon. To compare with one, choose
 **Dendrites** from the [Compartment list](analysis-tables.md#compartments).
+
+## Root angles
+
+**The idea.** Do branches run straight out from the soma, or do they wander sideways
+and turn back? Direct branches reach far with little cable.
+
+**Details.**
+
+- The **root angle** at a point is the angle between the branch and the straight line
+  from the soma's center through that point. 0 runs straight out, 1.57 rad (90°) runs
+  sideways and 3.14 rad (180°) runs straight back.
+- **Mean root angle** is the average over all cable. It is calculated exactly along
+  each line, so it does not depend on how closely points are spaced.
+- **Centripetal bias** (κ) is one number for how closely the root angles cluster around
+  straight out. 0 means no preferred direction, and a negative value means branches
+  mostly run back toward the soma.
+- Centripetal bias is a fit, as in
+  [Bird and Cuntz (2019)](https://doi.org/10.1016/j.celrep.2019.04.097) and their TREES
+  Toolbox. Cable is sorted into 24 equal bins of root angle, and a 3D von Mises
+  distribution is fitted to them by least squares. The TREES Toolbox first redraws the
+  cell with points 1 µm apart, so its values can differ slightly.
+
+Centripetal bias varies widely between similar cells, especially when it is large. Mean
+root angle is steadier, so look at both.
 
 ## Sholl analysis
 

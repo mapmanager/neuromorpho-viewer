@@ -124,8 +124,10 @@ and some files are in pixels. If a cell's size looks wrong, check this first.
 
 ### Thickness that was not measured
 
-Some files give every point the same radius, or zero. The viewer warns about zero
-radii. Its measurements do not use thickness.
+Some files give most points the same radius, or zero. This may be a default of the
+tracing software and not a real measurement. The viewer warns about zero radii, and
+when more than half of a cell's points share one radius. Only
+[process area](algorithms.md#size-and-convex-hull) uses thickness.
 
 ### Flat tracings
 

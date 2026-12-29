@@ -17,7 +17,7 @@ All 742 cells of three papers on NeuroMorpho.Org:
 
 ## The results
 
-[![Eight measurements from this package plotted against NeuroM and NAVis, with the difference from each library below](images/validation.png)](images/validation.png)
+[![Nine measurements from this package plotted against NeuroM and NAVis, with the difference from each library below](images/validation.png)](images/validation.png)
 
 Each point in a large plot is one value, from this package and from a library. Points on
 the line agree. The two strips below show the library's value minus ours. Most axes are
@@ -29,6 +29,7 @@ logarithmic, because microglia are so much smaller than neurons.
 | Branch points | Identical | 1 to 3 lower in 259 of 742 cells |
 | Sholl crossings | 2 lower in 9 of 7,416 counts | 2 lower in the same 9 counts |
 | Cable length, tip path length, Y extent | Within 0.002 µm | Within 0.008 µm |
+| Process area | Within 0.03 µm² (0.0002%) | Within 0.0002 µm² |
 | Local fork angle | Within 0.0001 rad | Identical |
 | Remote fork angle | Within 0.0001 rad | Not in NAVis |
 
@@ -42,7 +43,7 @@ These are choices about what to count, not errors in any of the three.
 - **Segments that cross a sphere twice.** A straight segment can dip into a Sholl sphere
   and out again. This package counts both crossings. NeuroM and NAVis look only at the
   segment's two ends, so they count none.
-- **Rounding.** NeuroM stores positions, and NAVis adds up path lengths, with fewer
+- **Rounding.** NeuroM stores positions and radii, and NAVis adds up path lengths, with fewer
   digits.
 
 ## How the comparison was made fair
@@ -68,8 +69,10 @@ each cell. Only whole cells were compared, not [compartments](analysis-tables.md
 ## Other checks
 
 - The analysis code has automated tests on small cells with known answers.
-- Convex hulls, and the rest of the Per cell table, were recalculated with SciPy for 136
-  neurons and 17 microglia, and by compartment for 14 cortical neurons.
+- The whole Per cell table was recalculated with SciPy for all 742 cells, and by
+  compartment for the 14 cortical neurons.
+- [Root angles](algorithms.md#root-angles) were recalculated by sampling each branch every
+  0.02 µm. We did not run the TREES Toolbox itself, which needs MATLAB.
 - **Radial cable** is not compared with other software: neither library cuts cable
   exactly at each sphere.
 

@@ -89,10 +89,24 @@ export function cableLength(morphology: Morphology, codes: CompartmentCodes = nu
     .reduce((sum, { parent, child }) => sum + norm(subtract(child.point, parent.point)), 0);
 }
 
+/**
+ * Total neurite surface area in µm², with each edge as a tapered tube without its ends.
+ * Covers the same edges as {@link cableLength}.
+ * @returns Null when every radius is zero, so thickness was not recorded.
+ */
+export function processArea(morphology: Morphology, codes: CompartmentCodes = null): number | null {
+  const edges = neuriteEdges(morphology, codes);
+  if (edges.length && edges.every(({ parent, child }) => parent.radiusUm === 0 && child.radiusUm === 0)) return null;
+  return edges.reduce((sum, { parent, child }) => {
+    const slant = Math.hypot(norm(subtract(child.point, parent.point)), child.radiusUm - parent.radiusUm);
+    return sum + Math.PI * (parent.radiusUm + child.radiusUm) * slant;
+  }, 0);
+}
+
 /** Something about a file that may affect its measurements. */
 export interface SwcWarning {
   readonly code: "distant_process" | "separate_somas" | "root_outside_soma" | "no_neurites"
-    | "flat" | "zero_length_segments" | "zero_radii";
+    | "flat" | "zero_length_segments" | "zero_radii" | "repeated_radius";
   readonly message: string;
 }
 
@@ -111,6 +125,24 @@ export interface SwcCheck {
 
 /** A process starting beyond this many soma radii is reported. */
 const DISTANT_PROCESS_RADII = 3;
+
+/** One radius on more than this share of the neurite samples is reported. */
+const REPEATED_RADIUS_SHARE = 0.5;
+/** Shorter tracings can repeat a radius by chance. */
+const REPEATED_RADIUS_MIN_SAMPLES = 10;
+
+/** The most common nonzero radius and how many samples have it. */
+function commonRadius(samples: readonly SwcNode[]): { radiusUm: number; count: number } {
+  const counts = new Map<number, number>();
+  let common = { radiusUm: 0, count: 0 };
+  for (const { radiusUm } of samples) {
+    if (radiusUm === 0) continue;
+    const count = (counts.get(radiusUm) ?? 0) + 1;
+    counts.set(radiusUm, count);
+    if (count > common.count) common = { radiusUm, count };
+  }
+  return common;
+}
 
 /** Describe how a file encodes its soma and list anything worth a look before analysis. */
 export function checkSwc(morphology: Morphology): SwcCheck {
@@ -143,6 +175,10 @@ export function checkSwc(morphology: Morphology): SwcCheck {
   if (zeroLength) warn("zero_length_segments", `${zeroLength} zero-length segment(s).`);
   const zeroRadii = nodes.filter(node => node.radiusUm === 0).length;
   if (zeroRadii) warn("zero_radii", `${zeroRadii} sample(s) with zero radius.`);
+  const { radiusUm, count } = commonRadius(neurites);
+  if (neurites.length >= REPEATED_RADIUS_MIN_SAMPLES && count > REPEATED_RADIUS_SHARE * neurites.length) {
+    warn("repeated_radius", `${Math.round(100 * count / neurites.length)}% of points share one radius (${Number(radiusUm.toPrecision(3))} µm). Process area may be unreliable.`);
+  }
 
   return {
     somaKind: somaKind(morphology, somaNodes),

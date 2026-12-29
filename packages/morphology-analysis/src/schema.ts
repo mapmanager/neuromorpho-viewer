@@ -80,7 +80,7 @@ const somaZone = {
 /** Parameter schema version stored with effective settings. */
 export const PARAMETER_SCHEMA_VERSION = 4;
 /** Version of the analysis method, stored in every result. Agree before changing it. */
-export const ALGORITHM_VERSION = "0.3.0";
+export const ALGORITHM_VERSION = "0.4.0";
 
 /** Ordered editable inputs keyed by analysis table ID. */
 export const parameterSchemas = {
@@ -170,9 +170,12 @@ const tableDefinitions = {
     count("first_order_process_count", "First-order processes", "Processes after one fork."),
     count("second_order_process_count", "Second-order processes", "Processes after two forks."),
     count("branch_points_per_primary", "Branch points per primary", "Branch points divided by primary processes.", true),
+    column("cable_length_per_primary_um", "Cable length per primary (µm)", "Cable length divided by primary processes.", "µm",
+      "Branching", "number", { nullable: true }),
     count("tip_count", "Tips", "Neurite endings outside the soma."),
     count("soma_zone_fork_count", "Soma zone forks", "Forks left out because they lie inside the soma zone."),
     size("cable_length_um", "Cable length", "µm", "Total neurite length without soma connecting lines."),
+    size("process_area_um2", "Process area", "µm²", "Surface area of all neurites from their radii. Null when every radius is zero.", true),
     size("hull_volume_um3", "3D hull volume", "µm³", "Volume of the 3D convex hull. Null for a flat tracing.", true),
     size("hull_area_um2", "3D hull surface area", "µm²", "Surface area of the 3D convex hull.", true),
     column("hull_sphericity", "3D hull sphericity", "Surface area of a sphere of equal volume divided by hull area. One is a sphere.",
@@ -183,7 +186,11 @@ const tableDefinitions = {
     size("extent_y_um", "Y extent", "µm", "Size along Y."),
     size("extent_z_um", "Z extent", "µm", "Size along Z."),
     size("centroid_distance_um", "Soma to 3D hull centroid", "µm", "Distance from the soma to the hull's center of mass.", true),
-    size("cable_density_mm_per_mm3", "Cable density", "mm/mm³", "Cable length divided by 3D hull volume.", true)] },
+    size("cable_density_mm_per_mm3", "Cable density", "mm/mm³", "Cable length divided by 3D hull volume.", true),
+    column("mean_root_angle_rad", "Mean root angle (rad)",
+      "Mean angle between the cable and the straight line out from the soma. Zero runs straight out.", "rad", "Angles", "number", angle),
+    column("centripetal_bias", "Centripetal bias", "How closely root angles cluster around straight out. Larger is more direct.",
+      null, "Angles", "number", angle)] },
   sholl_crossings: { grain: "cell × compartment × radius", columns: [
     column("radius_um", "Radius (µm)", "Distance from the configured center.", "µm", "Radial geometry"),
     column("crossing_count", "Sholl crossings", "Number of centerline crossings.", null, "Radial geometry")] },

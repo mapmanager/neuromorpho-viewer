@@ -27,6 +27,7 @@ COLORS = ("#0369a1", "#ea580c", "#7c3aed")
 # that, differences are rounding and are drawn as flat.
 MEASURES = {
     "Cable length": ("µm", "log", 1e-3),
+    "Process area": ("µm²", "log", 1e-3),
     "Branch points": ("", "log", 2.5),
     "Tips": ("", "log", 2.5),
     "Y extent": ("µm", "log", 1e-3),
@@ -97,8 +98,8 @@ def main() -> None:
     rows = pd.read_csv(values, dtype={"pmid": str}, keep_default_na=False)
     colors = dict(zip(rows.pmid.unique(), COLORS))
 
-    figure = plt.figure(figsize=(14, 12), layout="constrained")
-    blocks = figure.subfigures(2, 4, hspace=0.03).flat
+    figure = plt.figure(figsize=(11, 18), layout="constrained")
+    blocks = figure.subfigures(3, 3, hspace=0.03).flat
     for block, (measure, (unit, scale, smallest)) in zip(blocks, MEASURES.items(), strict=True):
         part = rows[rows.measure == measure]
         # Both strips share one height, so the libraries can be compared by eye.

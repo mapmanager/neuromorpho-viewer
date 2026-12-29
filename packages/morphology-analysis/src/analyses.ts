@@ -12,7 +12,8 @@ import {
 import { countBranching } from "./branching.ts";
 import { compartmentFilter } from "./compartments.ts";
 import { convexHull, maxDiameter, projectedAreaXY } from "./hull.ts";
-import { DEFAULT_SOMA_ZONE_UM, cableLength, neuriteEdges, resolveSoma } from "./soma.ts";
+import { rootAngles } from "./root-angles.ts";
+import { DEFAULT_SOMA_ZONE_UM, cableLength, neuriteEdges, processArea, resolveSoma } from "./soma.ts";
 
 /**
  * Summarize branching and size of a cell, or of one compartment, in one row.
@@ -39,6 +40,8 @@ export function cellMorphology(morphology: Morphology, cellId: string, options: 
   };
   const branching = countBranching(morphology, soma, codes);
   const cable = cableLength(morphology, codes);
+  const angles = rootAngles(neuriteEdges(morphology, codes)
+    .flatMap(({ parent, child }) => radialSegment(parent.point, child.point, soma.center) ?? []));
   return table("cell_morphology", cellId, codes, {
     somaZoneUm, somaKind: soma.kind, somaCenterUm: [...soma.center],
   }, [{ key: [], values: {
@@ -47,9 +50,11 @@ export function cellMorphology(morphology: Morphology, cellId: string, options: 
     first_order_process_count: branching.firstOrderProcesses,
     second_order_process_count: branching.secondOrderProcesses,
     branch_points_per_primary: branching.primaryProcesses ? branching.branchPoints / branching.primaryProcesses : null,
+    cable_length_per_primary_um: branching.primaryProcesses ? cable / branching.primaryProcesses : null,
     tip_count: branching.tips,
     soma_zone_fork_count: branching.somaZoneForks,
     cable_length_um: cable,
+    process_area_um2: processArea(morphology, codes),
     hull_volume_um3: hull?.volume ?? null,
     hull_area_um2: hull?.area ?? null,
     hull_sphericity: hull && Math.cbrt(Math.PI) * Math.cbrt(6 * hull.volume) ** 2 / hull.area,
@@ -59,6 +64,8 @@ export function cellMorphology(morphology: Morphology, cellId: string, options: 
     centroid_distance_um: hull && norm(subtract(hull.centroid, soma.center)),
     // 1 µm of cable per µm³ is 1e6 mm per mm³.
     cable_density_mm_per_mm3: hull && cable / hull.volume * 1e6,
+    mean_root_angle_rad: angles?.meanRad ?? null,
+    centripetal_bias: angles?.centripetalBias ?? null,
   } }]);
 }
 
