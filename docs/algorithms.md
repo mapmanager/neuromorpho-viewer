@@ -2,7 +2,7 @@
 
 How each measurement is made. Every section starts with the idea in plain
 language, followed by the details for anyone who needs to reproduce or compare
-results. Pictures show how the viewer first plots each table. Click one to enlarge it.
+results.
 
 All analyses treat a cell as a skeleton: straight lines joining the points in the
 SWC file. They measure positions and lengths in 3D. Only [process area](#size-and-convex-hull)
@@ -67,7 +67,15 @@ Hull measurements do not, because hulls overlap.
 
 ## Branching
 
-[![The Per cell table, plotted as Branch points, Second-order processes, Branch points per primary and 2D hull area by species](images/branching.jpg){ align=right width=300 }](images/branching.jpg)
+!!! info "About the images"
+    Images show how the viewer first plots each table. Click one to enlarge it. They all
+    use PMID `27706253`: 41 pyramidal cells from layer 5b of rat barrel cortex, published by
+    [Staiger et al. (2016)](https://pubmed.ncbi.nlm.nih.gov/27706253/). The axon was
+    traced in 31 of them, so the axon group has fewer cells.
+    [Open these cells in the viewer](https://mapmanager.github.io/neuromorpho-viewer/?pmid=27706253),
+    where each one links to its NeuroMorpho.Org page.
+
+[![The Per cell table, plotted as Branch points, Second-order processes, Branch points per primary and 2D hull area by compartment](images/branching.jpg){ align=right width=340 }](images/branching.jpg)
 
 **The idea.** Count how many branches leave the cell body, and how often they
 split. More forks mean a more complex cell.
@@ -94,7 +102,7 @@ split. More forks mean a more complex cell.
 - **Partition asymmetry** shows how unevenly tips are shared at forks. At each two-way
   fork, with *a* tips beyond one branch and *b* beyond the other, it is
   |*a* − *b*| / (*a* + *b* − 2), or 0 if both are 1. The value is the mean over those
-  forks, as in [Van Pelt and others (1992)](https://doi.org/10.1007/BF02459929). 0 is
+  forks, as in [Van Pelt et al. (1992)](https://doi.org/10.1007/BF02459929). 0 is
   perfectly even, and 1 means every fork splits off a single tip.
 - Forks into three or more branches get no asymmetry, because it is defined for two. Their
   tips still count at the forks before them.
@@ -108,7 +116,7 @@ split. More forks mean a more complex cell.
 
 ## Size and convex hull
 
-[![The Per cell table with the Convex hull preset: hull volume, hull area, sphericity and cable density by species](images/convex-hull.jpg){ align=right width=300 }](images/convex-hull.jpg)
+[![The Per cell table with the Convex hull preset: hull volume, hull area, sphericity and cable density by compartment](images/convex-hull.jpg){ align=right width=340 }](images/convex-hull.jpg)
 
 **The idea.** Imagine shrink-wrapping the cell. The wrapping is its **convex
 hull**, and its volume estimates how much tissue the cell reaches into. A cell can
@@ -193,7 +201,7 @@ root angle is steadier, so look at both.
 
 ## Sholl analysis
 
-[![The Sholl table, plotted as mean crossings at each radius for the whole cell, apical dendrites, axon and basal dendrites](images/sholl.jpg){ align=right width=300 }](images/sholl.jpg)
+[![The Sholl table, plotted as mean crossings at each radius for the whole cell, apical dendrites, axon and basal dendrites](images/sholl.jpg){ align=right width=340 }](images/sholl.jpg)
 
 **The idea.** Draw larger and larger spheres around the soma and count how many
 branches cross each one. The result shows where a cell is most branched and how far
@@ -218,7 +226,7 @@ flattened images can differ from these 3D counts.
 
 ## Radial cable length
 
-[![The Radial cable table, plotted as mean cable length in each shell for each compartment](images/radial-cable.jpg){ align=right width=300 }](images/radial-cable.jpg)
+[![The Radial cable table, plotted as mean cable length in each shell for each compartment](images/radial-cable.jpg){ align=right width=340 }](images/radial-cable.jpg)
 
 **The idea.** Sholl counts crossings. This measures how much cable lies between
 one sphere and the next, which shows where most of the cell's length is.
@@ -233,7 +241,7 @@ one sphere and the next, which shows where most of the cell's length is.
 
 ## Tip path length
 
-[![The Tips table, plotted as path length by species](images/tips.jpg){ align=right width=300 }](images/tips.jpg)
+[![The Tips table, plotted as path length by compartment](images/tips.jpg){ align=right width=340 }](images/tips.jpg)
 
 **The idea.** How far does a signal travel along the branch between the soma and an
 ending? This follows the branch's path, so it is longer than the straight-line
@@ -250,7 +258,7 @@ distance for a winding branch.
 
 ## Fork angles
 
-[![The Angles table, plotted as local angle by species](images/angles.jpg){ align=right width=300 }](images/angles.jpg)
+[![The Angles table, plotted as local angle by compartment](images/angles.jpg){ align=right width=340 }](images/angles.jpg)
 
 **The idea.** When a branch splits in two, how wide is the split? The local angle
 describes the split itself, and the remote angle describes where the two branches

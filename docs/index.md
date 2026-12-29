@@ -8,7 +8,7 @@ nothing to install and no account to create.
 [:lucide-external-link:{ .lucide } Open the viewer](https://mapmanager.github.io/neuromorpho-viewer/){ .md-button .md-button--primary }
 [:fontawesome-brands-github: View the code on GitHub](https://github.com/mapmanager/neuromorpho-viewer){ .md-button }
 
-## Who it is for { .beside-picture }
+## Who it is for { .beside-image }
 
 Anyone who works with neuron reconstructions, also called tracings, and wants
 answers without writing code. Glia work too. For example:
@@ -38,7 +38,7 @@ It shows what each part of the viewer does, one step at a time.
 
 1. Find the paper's **PMID**, the number in its PubMed address.
 2. Type it in the box at the top and press **Fetch**. Try `39576005`,
-   `25980955` or `32463356`.
+   `25980955`, `32463356` or `27706253`.
 3. Click a row to view that cell in 3D, or press **Load all cells** to view
    them all. **Single** and **Gallery** switch between the two views.
    Each cell fills its tile. To compare sizes, turn on **Same scale** in the
