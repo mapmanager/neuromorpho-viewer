@@ -23,22 +23,28 @@ radius and the point it connects to.
 
 ## Get started
 
-### An example
+### Examples
 
-Press **Explore an example** on the start screen, or
-[open it directly](https://mapmanager.github.io/neuromorpho-viewer/?example=1).
-It shows 136 mouse and monkey neurons from
-[Luo et al., 2024](https://doi.org/10.1002/cne.70001), already measured and plotted.
+The start screen has two examples, already measured and plotted. You can also open
+them here:
+
+- [Rat pyramidal neurons](https://mapmanager.github.io/neuromorpho-viewer/?example=27706253):
+  41 neurons, colored by axon and dendrite type, from
+  [Staiger et al., 2016](https://doi.org/10.1371/journal.pone.0164004).
+- [Mouse and monkey neurons](https://mapmanager.github.io/neuromorpho-viewer/?example=39576005):
+  136 neurons, cholinergic (Ch+) or not (Ch-), from
+  [Luo et al., 2024](https://doi.org/10.1002/cne.70001).
+
 Click a point in a plot to find that cell in the gallery.
 
-New here? [Take a tour of the example](https://mapmanager.github.io/neuromorpho-viewer/?example=1&tour=1).
+New here? [Take a tour of an example](https://mapmanager.github.io/neuromorpho-viewer/?example=1&tour=1).
 It shows what each part of the viewer does, one step at a time.
 
 ### Cells from a paper
 
 1. Find the paper's **PMID**, the number in its PubMed address.
-2. Type it in the box at the top and press **Fetch**. Try `39576005`,
-   `25980955`, `32463356` or `27706253`.
+2. Type it in the box at the top and press **Fetch**. The **Collection** panel
+   lists some to try.
 3. Click a row to view that cell in 3D, or press **Load all cells** to view
    them all. **Single** and **Gallery** switch between the two views.
    Each cell fills its tile. To compare sizes, turn on **Same scale** in the
@@ -61,8 +67,8 @@ subfolders. Your files are read in your browser and are never uploaded.
 
 [![The Analysis panel after a run, with buttons to download and copy each table](images/analysis-panel.jpg){ align=right width=280 }](images/analysis-panel.jpg)
 
-1. Open the **Analysis** panel and choose the selected cell or the full cohort.
-   A paper's full cohort needs all its cells loaded first.
+1. Open the **Analysis** panel and choose **Selected cell** or **All cells** as the
+   source. **All cells** needs every cell of a paper loaded first.
 2. Press **Run all analyses**.
 3. Choose a table above the plots. If the files label axons and dendrites, also
    choose which [compartment](analysis-tables.md#compartments) to plot. Click a
@@ -83,8 +89,9 @@ You can install the viewer, so that it opens in its own window like other apps:
 - **Safari on a Mac** (macOS Sonoma or newer): choose **File > Add to Dock**.
 
 After your first visit, the viewer also works **without internet**, installed or not. It
-keeps about 12 MB in your browser: the viewer, the plots and the example. You need
-internet only to load cells from NeuroMorpho.Org and to read these pages.
+keeps about 21 MB in your browser: the viewer, the plots and both examples. You need
+internet only to load cells from NeuroMorpho.Org, to show a paper's title from PubMed
+and to read these pages.
 
 To get a new version, close every tab and window of the viewer and these pages, then
 open it again. **This build**, in the Info panel, shows which version you have.

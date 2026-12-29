@@ -60,9 +60,9 @@ them checks that [Analysis tables](analysis-tables.md) lists every column.
 | `index.html` | Page layout and styles. |
 | `src/demo/` | The app: catalog, gallery, analysis panel, plots and saved runs. |
 | `src/swc-viewer/` | Reusable 3D viewer and gallery. |
-| `src/neuromorpho/` | Requests to NeuroMorpho.Org. |
+| `src/neuromorpho/` | Requests to NeuroMorpho.Org, and to PubMed for a paper's title. |
 | `packages/morphology-analysis/` | The analysis, which also runs without a browser. |
-| `examples/` | Stored cells for the example. The build analyzes them. See its [README](https://github.com/mapmanager/neuromorpho-viewer/tree/main/examples) for credit and how to update them. |
+| `examples/` | Stored cells for the examples. The build analyzes them. See its [README](https://github.com/mapmanager/neuromorpho-viewer/tree/main/examples) for credit and how to update them. |
 | `docs/`, `mkdocs.yml` | This site. |
 
 The analysis has its own
@@ -73,9 +73,9 @@ describing how to use it from other code.
 
 - Its website calls the paper filter `pmid`, but its API calls the field
   `reference_pmid`.
-- Use the journal article's PMID, not the preprint's. For the example paper that is
+- Use the journal article's PMID, not the preprint's. For Luo et al., 2024, that is
   `39576005`, not `39149491`.
-- The example paper's recordings are on DANDI as
+- The recordings of that paper are on DANDI as
   [001261](https://dandiarchive.org/dandiset/001261). The viewer does not link them
   to the cells.
 
@@ -142,8 +142,8 @@ each column:
 uv run packages/morphology-analysis/compare_with_scipy.py tmp/nmo_39576005
 ```
 
-A third check, in JavaScript, runs the radial, tip and angle analyses on the example
-paper and tests them against known totals:
+A third check, in JavaScript, runs the radial, tip and angle analyses on the cells
+of Luo et al., 2024, and tests them against known totals:
 
 ```bash
 npm run verify:rolemage --prefix packages/morphology-analysis -- "$PWD/tmp/nmo_39576005"

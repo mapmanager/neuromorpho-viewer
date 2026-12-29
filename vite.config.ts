@@ -1,9 +1,9 @@
-/** Viewer build with its analyzed example and build details, and optional NicePool Custom Element from the MWC checkout. */
+/** Viewer build with its analyzed examples and build details, and optional NicePool Custom Element from the MWC checkout. */
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { buildInfo } from "./src/demo/build-info.ts";
 import { buildExample } from "./src/demo/example-build.ts";
-import { EXAMPLE_PATH } from "./src/demo/example.ts";
+import { EXAMPLE_PMIDS, examplePath } from "./src/demo/example.ts";
 import { defineConfig, normalizePath, searchForWorkspaceRoot } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
@@ -31,22 +31,26 @@ export default defineConfig({
         : `throw new Error("Build NicePool in the sibling checkout with npm run build:element --workspace @mapmanager/nicepool, then restart Vite.");`;
     },
   }, {
-    name: "example",
+    name: "examples",
     configureServer(server) {
-      let example: Promise<Uint8Array> | undefined;
-      server.middlewares.use(base + EXAMPLE_PATH, (_request, response, next) => {
-        example ??= buildExample();
-        example.then(file => response.end(file), next);
-      });
+      for (const pmid of EXAMPLE_PMIDS) {
+        let example: Promise<Uint8Array> | undefined;
+        server.middlewares.use(base + examplePath(pmid), (_request, response, next) => {
+          example ??= buildExample(pmid);
+          example.then(file => response.setHeader("content-length", file.length).end(file), next);
+        });
+      }
     },
     async generateBundle() {
-      this.emitFile({ type: "asset", fileName: EXAMPLE_PATH, source: await buildExample() });
+      for (const pmid of EXAMPLE_PMIDS) {
+        this.emitFile({ type: "asset", fileName: examplePath(pmid), source: await buildExample(pmid) });
+      }
     },
   }, {
     name: "build-info",
     transformIndexHtml: html => html.replace("%BUILD_INFO%", buildInfo(nicePoolAvailable ? mwcRoot : null)),
   },
-  // Stores the viewer, plots and example in the browser for offline use. A new version takes
+  // Stores the viewer, plots and examples in the browser for offline use. A new version takes
   // over once every open viewer is closed ("prompt" without a prompt), never during work.
   VitePWA({
     registerType: "prompt",
@@ -54,7 +58,7 @@ export default defineConfig({
     manifest: false, // public/manifest.webmanifest
     workbox: {
       globPatterns: ["**/*.{html,js,css,svg,png,webmanifest,gzip}"],
-      maximumFileSizeToCacheInBytes: 10_000_000, // Plotly and the example are 5 to 6 MB each.
+      maximumFileSizeToCacheInBytes: 10_000_000, // Plotly and the examples are 5 to 9 MB each.
       navigateFallbackDenylist: [/\/docs(\/|$)/], // The docs stay online only.
     },
   })],

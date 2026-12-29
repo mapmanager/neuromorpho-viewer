@@ -1,5 +1,5 @@
 /**
- * Guided tour of the viewer, run on the example. `main.ts` starts it for `?example=1&tour=1`.
+ * Guided tour of the viewer, run on the first example. `main.ts` starts it for `?example=1&tour=1`.
  * A step says what a part of the page is, in a sentence or two. How and why belong in the docs it links to.
  */
 
@@ -50,7 +50,7 @@ export const tourSteps: readonly TourStep[] = [
   },
   {
     target: "analysis-panel", title: "Measure cells", docs: "#measure-and-plot", panel: "analysis-panel",
-    text: "Under <b>Source</b>, choose the selected cell or the full cohort. <b>Check SWC files</b> lists anything unusual, and <b>Run all analyses</b> measures the cells. Then download or copy the tables under <b>Results</b>.",
+    text: "Under <b>Source</b>, choose <b>Selected cell</b> or <b>All cells</b>. <b>Check SWC files</b> lists anything unusual, and <b>Run all analyses</b> measures the cells. Then download or copy the tables under <b>Results</b>.",
   },
   {
     target: "toggle-plots", title: "Open and close the plots", docs: "analysis-tables/", panel: "pooled-plots",

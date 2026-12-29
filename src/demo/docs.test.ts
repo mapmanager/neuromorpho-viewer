@@ -31,7 +31,7 @@ async function downloaded(pmid: string | null): Promise<{ names: string[]; heade
   const neuron = { neuron_id: 1, neuron_name: "n", archive: "a", species: null, strain: null, brain_region: null, cell_type: null };
   const settings = { somaZoneUm: 5, radialStepUm: 10 };
   const result = await analyzeCells([catalogCell(neuron, "1 1 0 0 0 5 -1\n2 3 9 0 0 1 1", pmid)], settings, () => true);
-  const zip = unzipSync(await exportZip({ pmid, scope: "cohort", label: "Full cohort", created_at: "2026-12-28T00:00:00Z", settings, ...result! }));
+  const zip = unzipSync(await exportZip({ pmid, scope: "cohort", label: "All cells", created_at: "2026-12-28T00:00:00Z", settings, ...result! }));
   const files = Object.entries(zip).map(([path, bytes]) => [path.split("/")[1], strFromU8(bytes)]);
   return {
     names: files.map(([name]) => name),

@@ -2,7 +2,7 @@
 
     uv run fetch_neuromorpho.py [PMID]
 
-Without a PMID, fetches the example paper, 39576005. Files go to tmp/nmo_<PMID>/, which git ignores.
+Without a PMID, fetches Luo et al., 2024, PMID 39576005. Files go to tmp/nmo_<PMID>/, which git ignores.
 """
 
 from __future__ import annotations

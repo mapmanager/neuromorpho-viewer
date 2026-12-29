@@ -81,6 +81,9 @@
         min-height: 2rem;
       }
       #app-banner h1 {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
         font-size: 0.95rem;
         margin: 0;
         font-weight: 600;
@@ -92,10 +95,7 @@
       }
       #pmid { flex: 0 1 6.5rem; width: 6.5rem; }
       #pmid-label { display: inline; }
-      #app-banner #pmid,
-      #fetch-pmid,
-      #open-swc,
-      #open-folder {
+      #app-banner #pmid {
         font-size: 0.8rem;
         padding: 0.2rem 0.4rem;
       }
@@ -222,8 +222,9 @@
       #sidebar { grid-column: 2; }
       .analysis-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.6rem 0; }
       #analysis-settings label { display: block; margin: 0.5rem 0; }
-      #analysis-settings input,
-      #analysis-source { width: 100%; }
+      #analysis-settings input { width: 100%; }
+      #analysis-status,
+      #analysis-check-summary { font-size: 0.8rem; }
       .result-row { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.4rem; }
       .result-row[hidden] { display: none; }
       .result-row label { flex: 0 0 auto; min-width: 2.6rem; }
@@ -237,7 +238,6 @@
       #analysis-export { margin: 0.8rem 0; padding: 0.1rem 0.6rem 0.5rem; border: 1px solid var(--border); border-radius: 4px; }
       #analysis-export h3 { margin-top: 0.4rem; }
       #analysis-export p { margin: 0.3rem 0; font-size: 0.75rem; }
-      #analysis-export button { padding: 0.1rem 0.35rem; font-size: 0.75rem; }
       #export-tables { width: 100%; margin: 0.4rem 0; border-collapse: collapse; font-size: 0.75rem; }
       #export-tables th { font-weight: normal; text-align: left; }
       #export-tables td { padding: 0.1rem 0 0.1rem 0.4rem; text-align: right; white-space: nowrap; }
@@ -245,6 +245,8 @@
       #analysis-warnings { max-height: 14rem; margin: 0.4rem 0; padding-left: 1rem; overflow: auto; font-size: 0.75rem; }
       #analysis-warnings button {
         padding: 0;
+        font-size: inherit;
+        vertical-align: top;
         border: 0;
         background: none;
         color: var(--link);
@@ -322,11 +324,6 @@
         gap: 0.28rem;
         padding: 0.28rem 0.4rem;
       }
-      #viewer-toolbar button,
-      .result-row button {
-        font-size: 0.78rem;
-        padding: 0.17rem 0.4rem;
-      }
       #viewer-toolbar:has(#view-switch[hidden]) { display: none; }
       #view-switch { display: inline-flex; }
       #view-switch button:first-child { border-radius: 0.375rem 0 0 0.375rem; }
@@ -354,7 +351,10 @@
       .centered-prompt :is(h2, p) { margin: 0; }
       .centered-prompt .row { justify-content: center; }
       .centered-prompt a { color: var(--link); }
-      .centered-prompt button.primary { font-size: 1rem; padding: 0.6rem 1.2rem; }
+      .centered-prompt button { font-size: 1rem; padding: 0.4rem 0.65rem; }
+      .centered-prompt button.primary { padding: 0.6rem 1.2rem; }
+      #example-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem 2rem; }
+      #example-choices > div { display: grid; gap: 0.5rem; justify-items: center; align-content: start; width: 16rem; }
       /* Covers the empty catalog and viewer, but not the status line. */
       #viewer-footer { grid-row: 4; }
       #start-screen { grid-area: 1 / 1 / 4 / 2; z-index: 5; background: var(--bg); }
@@ -519,8 +519,15 @@
         color: var(--fg-label);
       }
       input,
+      select,
       button {
         font: inherit;
+      }
+      /* One size for every button and list, except icons and the start screen. */
+      select,
+      button {
+        font-size: 0.8rem;
+        padding: 0.2rem 0.4rem;
       }
       input[type="text"] {
         background: var(--bg-input);
@@ -562,18 +569,22 @@
         color: var(--fg);
         border: 1px solid var(--border-strong);
         border-radius: 0.375rem;
-        padding: 0.4rem 0.65rem;
       }
       button:disabled {
         opacity: 0.5;
         cursor: not-allowed;
+      }
+      /* Fills from left to right while its example downloads. */
+      button[data-loading] {
+        color: var(--fg);
+        background: linear-gradient(to right, var(--row-selected) var(--progress), var(--btn-bg) 0);
+        opacity: 1;
       }
       .hint {
         font-size: 0.75rem;
         color: var(--fg-muted);
         line-height: 1.35;
       }
-      .hint button { margin: 0.5rem 0; }
       .hint p,
       .hint ul {
         margin: 0;
@@ -615,9 +626,14 @@
       #status.error {
         color: var(--status-error);
       }
-      #collection-summary a {
+      #collection-panel a {
         color: var(--link);
       }
+      #collection-panel p { margin: 0 0 0.4rem; }
+      #collection-paper em { display: block; font-size: 0.85rem; color: var(--fg-label); }
+      #papers-to-try { margin: 0 0 0.6rem; padding: 0; list-style: none; font-size: 0.85rem; color: var(--fg-label); }
+      #papers-to-try li { padding: 0.45rem 0; border-top: 1px solid var(--border); }
+      #papers-to-try button { margin-left: auto; }
       hr {
         border: 0;
         border-top: 1px solid var(--border);
@@ -627,10 +643,10 @@
   </head>
   <body>
     <header id="app-banner">
-      <h1>Neuron Morphology Viewer</h1>
+      <h1><img src="/icon.svg" width="20" height="20" alt="" />Neuron Morphology Viewer</h1>
       <div id="load-cells" class="row">
         <label id="pmid-label" for="pmid">PMID</label>
-        <input id="pmid" type="text" value="39576005" inputmode="numeric" />
+        <input id="pmid" type="text" value="27706253" inputmode="numeric" />
         <button id="fetch-pmid" type="button">Fetch</button>
         <button id="open-swc" type="button" title="Open one SWC file from this computer">Open SWC</button>
         <button id="open-folder" type="button" title="Open a folder of SWC files, including its subfolders">Open folder</button>
@@ -690,17 +706,29 @@
         <section id="collection-panel" hidden>
           <h2>Collection</h2>
           <p id="collection-summary">No collection loaded.</p>
-          <div class="hint">
-            <p>
-              Try a different PMID, like <code>25980955</code>, <code>32463356</code> or
-              <code>27706253</code>.
-            </p>
-            <button class="open-example" type="button">Explore an example</button>
-            <p>
-              136 neurons from
-              <a href="https://pubmed.ncbi.nlm.nih.gov/39576005/" target="_blank" rel="noopener noreferrer">Luo et al., 2024</a>
-            </p>
-          </div>
+          <div id="collection-paper" hidden></div>
+          <h3>Try a different PMID</h3>
+          <ul id="papers-to-try">
+            <li>
+              <span class="row"><code>27706253</code> <a href="https://pubmed.ncbi.nlm.nih.gov/27706253/" target="_blank" rel="noopener noreferrer">PubMed</a>
+                <button data-example="27706253" type="button">Open example</button></span>
+              41 rat layer 5b pyramidal cells, somatosensory cortex
+            </li>
+            <li>
+              <span class="row"><code>39576005</code> <a href="https://pubmed.ncbi.nlm.nih.gov/39576005/" target="_blank" rel="noopener noreferrer">PubMed</a>
+                <button data-example="39576005" type="button">Open example</button></span>
+              136 mouse and monkey cells, Ch+ and Ch-, basal forebrain
+            </li>
+            <li>
+              <span class="row"><code>32463356</code> <a href="https://pubmed.ncbi.nlm.nih.gov/32463356/" target="_blank" rel="noopener noreferrer">PubMed</a></span>
+              14 mouse layer 5 pyramidal cells, visual cortex
+            </li>
+            <li>
+              <span class="row"><code>25980955</code> <a href="https://pubmed.ncbi.nlm.nih.gov/25980955/" target="_blank" rel="noopener noreferrer">PubMed</a></span>
+              592 mouse microglia, hippocampus
+            </li>
+          </ul>
+          <p class="hint">Examples are already measured and plotted.</p>
         </section>
         <section id="file-panel" hidden>
           <h2>File</h2>
@@ -726,12 +754,13 @@
         </section>
         <section id="analysis-panel" hidden>
           <h2>Analysis</h2>
-          <label>Source
+          <div class="result-row">
+            <label for="analysis-source">Source</label>
             <select id="analysis-source">
-              <option value="selected">Selected SWC</option>
-              <option value="cohort">Full cohort</option>
+              <option value="selected">Selected cell</option>
+              <option value="cohort">All cells</option>
             </select>
-          </label>
+          </div>
           <div class="analysis-actions">
             <button id="check-swcs" type="button">Check SWC files</button>
             <button id="run-analyses" type="button">Run all analyses</button>
@@ -821,13 +850,23 @@
         <div id="gallery-options" hidden></div>
         <section id="start-screen" class="centered-prompt" aria-labelledby="start-title">
           <h2 id="start-title">Visualize, measure and compare neurons</h2>
-          <button class="open-example primary" type="button">Explore an example</button>
-          <a href="?example=1&amp;tour=1">Take a tour of the example</a>
-          <p>
-            136 mouse and monkey neurons, already measured and plotted. About 6 MB.<br />
-            <span class="hint">Cells from <a href="https://pubmed.ncbi.nlm.nih.gov/39576005/" target="_blank" rel="noopener noreferrer">Luo et al., 2024</a>,
-            shared by <a href="https://neuromorpho.org/" target="_blank" rel="noopener noreferrer">NeuroMorpho.Org</a>
-            under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.</span>
+          <p>Explore an example, already measured and plotted</p>
+          <div id="example-choices">
+            <div>
+              <button class="primary" data-example="27706253" type="button">Rat pyramidal neurons</button>
+              <p>41 neurons, colored by axon and dendrite type. About 9 MB.</p>
+              <p class="hint"><a href="https://pubmed.ncbi.nlm.nih.gov/27706253/" target="_blank" rel="noopener noreferrer">Staiger et al., 2016</a></p>
+            </div>
+            <div>
+              <button class="primary" data-example="39576005" type="button">Mouse and monkey neurons</button>
+              <p>136 neurons, cholinergic (Ch+) or not (Ch-). About 6 MB.</p>
+              <p class="hint"><a href="https://pubmed.ncbi.nlm.nih.gov/39576005/" target="_blank" rel="noopener noreferrer">Luo et al., 2024</a></p>
+            </div>
+          </div>
+          <a href="?example=1&amp;tour=1">Take a tour of an example</a>
+          <p class="hint">
+            Cells shared by <a href="https://neuromorpho.org/" target="_blank" rel="noopener noreferrer">NeuroMorpho.Org</a>
+            under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.
           </p>
           <p>Or use your own</p>
           <div class="row">

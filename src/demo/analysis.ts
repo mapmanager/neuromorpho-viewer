@@ -283,7 +283,7 @@ export function mountAnalysis(host: AnalysisHost): AnalysisPanel {
     showCheck(result, settings.somaZoneUm);
     const { neuron_id, neuron_name } = source.cells[0].metadata;
     const key = selectedScope === "cohort" ? "cohort" : String(neuron_id);
-    const label = selectedScope === "cohort" ? "Full cohort" : neuron_name;
+    const label = selectedScope === "cohort" ? "All cells" : neuron_name;
     addRun(key, {
       pmid: source.collection.pmid, scope: selectedScope, label, created_at: new Date().toISOString(), settings, ...result,
     });

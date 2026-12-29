@@ -10,7 +10,9 @@ What changed in each release, for people who use the viewer or its analysis.
 - Measure maximum branch order, mean branch length, mean tortuosity and partition asymmetry for each cell.
 - Get a warning when most points in a file share one radius, because process area may then not reflect real thickness.
 - Install the viewer as an app, with its own window and icon.
-- Use the viewer, plots and example without internet after the first visit. Loading cells from NeuroMorpho.Org and reading the docs still need it.
+- Choose between two examples, with a progress bar while one downloads.
+- See the authors, year and title of the loaded paper, and a list of papers to try, in the Collection panel.
+- Use the viewer, plots and examples without internet after the first visit. Loading cells from NeuroMorpho.Org and reading the docs still need it.
 - Take a guided tour of the viewer from the start screen, the Info panel or the docs.
 - See the version and build details in the Info panel, to include when you report a problem.
 

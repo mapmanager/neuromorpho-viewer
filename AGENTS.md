@@ -26,7 +26,7 @@ Act as a **senior developer**:
 | `src/demo/analysis.ts` | Analysis panel, settings, Run and Table lists |
 | `src/demo/analysis-results.ts` | NicePool adapter, starting plots, selection link |
 | `src/demo/analysis-export.ts` | Results block: download and copy tables. The files come from the package (`src/export.ts`) |
-| `src/demo/example.ts`, `example-build.ts` | Ready-made example. The Vite build analyzes the cells stored in `examples/` |
+| `src/demo/example.ts`, `example-build.ts` | Ready-made examples. The Vite build analyzes the cells stored in `examples/` |
 | `src/demo/tour.ts` | Steps of the guided tour, shown with `driver.js`. Review them when a button, panel or its purpose changes |
 | `src/demo/build-info.ts` | Version and commits shown in the Info panel. The Vite build fills them in, with the version from `CHANGELOG.md` |
 | `src/demo/local-swcs.ts` | Lists local SWC files as catalog entries |

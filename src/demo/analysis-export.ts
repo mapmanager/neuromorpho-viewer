@@ -13,7 +13,7 @@ const labelsFor = (run: AnalysisRun) => {
   });
 };
 
-/** Start of a file name, such as `pmid-32463356_full-cohort`. */
+/** Start of a file name, such as `pmid-32463356_all-cells`. */
 export function exportName({ pmid, label }: Pick<AnalysisRun, "pmid" | "label">): string {
   const safe = label.trim().toLowerCase().replace(/(\.cng)?\.swc$/, "").replace(/[^\p{L}\p{N}._-]+/gu, "-");
   return `${pmid === null ? "local-files" : `pmid-${pmid}`}_${safe}`;

@@ -10,6 +10,7 @@ import {
   formatMorphometry,
   neuronListLabel,
 } from "../neuromorpho/api.ts";
+import { fetchCitation } from "../neuromorpho/pubmed.ts";
 import { CHOLINERGIC_COLUMN } from "../neuromorpho/cholinergic.ts";
 import { neuronTableColumns } from "../neuromorpho/columns.ts";
 import type { NeuroMorphoNeuron } from "../neuromorpho/types.ts";
@@ -17,7 +18,7 @@ import { COMPARTMENT_LABELS, SwcGrid, SwcViewer, type SwcGridDisplay } from "../
 import { mountAnalysis, type Collection } from "./analysis.ts";
 import { readLocalSwcs } from "./local-swcs.ts";
 import { catalogCell, errorMessage } from "./analysis-run.ts";
-import { fetchExample } from "./example.ts";
+import { EXAMPLE_PMIDS, exampleFromAddress, fetchExample, type ExamplePmid } from "./example.ts";
 import { startTour } from "./tour.ts";
 import { checkSwc, parseSwc } from "../../packages/morphology-analysis/src/index.ts";
 
@@ -122,7 +123,7 @@ const openButtons = [
   { button: requireEl<HTMLButtonElement>("#open-folder"), input: folderInput },
 ];
 const startScreen = requireEl<HTMLElement>("#start-screen");
-const exampleButtons = document.querySelectorAll<HTMLButtonElement>(".open-example");
+const exampleButtons = document.querySelectorAll<HTMLButtonElement>("button[data-example]");
 const qaEl = requireEl<HTMLElement>("#qa");
 const morphometryEl = requireEl<HTMLElement>("#morphometry");
 const morphometryDetails = requireEl<HTMLDetailsElement>("#morphometry-details");
@@ -133,6 +134,7 @@ const statusEl = requireEl<HTMLElement>("#status");
 const selectedNeuronEl = requireEl<HTMLElement>("#selected-neuron");
 const fileSelectionEl = requireEl<HTMLElement>("#file-selection");
 const collectionSummary = requireEl<HTMLElement>("#collection-summary");
+const collectionPaper = requireEl<HTMLElement>("#collection-paper");
 const pmidInput = requireEl<HTMLInputElement>("#pmid");
 const fetchBtn = requireEl<HTMLButtonElement>("#fetch-pmid");
 const tableHead = requireEl<HTMLTableSectionElement>("#neuron-table thead");
@@ -155,7 +157,7 @@ let galleryStatus = "";
 let galleryPaused = false;
 let gallery: SwcGrid | undefined;
 let collection: Collection | null = null;
-/** SWC texts already in the page, for local files and the example. Other cells are downloaded when needed. */
+/** SWC texts already in the page, for local files and examples. Other cells are downloaded when needed. */
 let storedTexts: ReadonlyMap<number, string> = new Map();
 let isExample = false;
 let localCollections = 0;
@@ -170,7 +172,7 @@ function syncShareUrl(): void {
     view: galleryScroll.hidden ? null : "gallery",
     panel: left?.replace(/-panel$/, ""),
     plots: plots.hidden ? null : "1",
-    example: isExample ? "1" : null,
+    example: isExample ? collection?.pmid : null,
   };
   for (const [key, value] of Object.entries(state)) {
     if (collection?.pmid && value) url.searchParams.set(key, value);
@@ -236,6 +238,18 @@ function showPaper(pmid: string): void {
   link.title = "Open in PubMed";
   link.textContent = `PMID ${pmid}`;
   collectionSummary.replaceChildren(link, ` · ${neurons.length} neurons`);
+  void showCitation(pmid);
+}
+
+/** Add the authors, year and title of the loaded paper. Without internet they are left out. */
+async function showCitation(pmid: string): Promise<void> {
+  const citation = await fetchCitation(pmid).catch(() => null);
+  if (!citation || collection?.pmid !== pmid) return;
+  const title = document.createElement("em");
+  // PubMed marks up some titles, for example with <i>.
+  title.textContent = new DOMParser().parseFromString(citation.title, "text/html").body.textContent;
+  collectionPaper.replaceChildren(citation.reference, title);
+  collectionPaper.hidden = false;
 }
 
 function showNeuronRawJson(neuron: NeuroMorphoNeuron | null): void {
@@ -416,6 +430,7 @@ function closeCollection(): void {
   // Empty the catalog with the texts, so a local name can never be requested from NeuroMorpho.
   storedTexts = new Map();
   isExample = false;
+  collectionPaper.hidden = true;
   neurons = [];
   expectedCatalogSize = 0;
   markSelectedRow(null);
@@ -545,29 +560,49 @@ async function openLocalSwcs(files: File[]): Promise<void> {
   }
 }
 
-/** Open the stored example with its gallery and finished analysis. */
-async function openExample(neuronId?: number): Promise<void> {
+/** Show how much of an example is downloaded on its buttons, or restore them with null. */
+function showExampleProgress(pmid: ExamplePmid, share: number | null): void {
+  for (const button of exampleButtons) {
+    if (button.dataset.example !== pmid) continue;
+    if (share === null) {
+      button.textContent = button.dataset.label ?? button.textContent;
+      delete button.dataset.loading;
+      button.style.minWidth = "";
+      continue;
+    }
+    if (button.dataset.loading === undefined) {
+      button.dataset.label = button.textContent ?? "";
+      button.dataset.loading = "";
+      button.style.minWidth = `${button.offsetWidth}px`; // Keeps the page still while the text changes.
+    }
+    const percent = `${Math.round(share * 100)}%`;
+    button.style.setProperty("--progress", percent);
+    button.textContent = `Loading… ${percent}`;
+  }
+}
+
+/** Open a stored example with its gallery and finished analysis. */
+async function openExample(pmid: ExamplePmid, neuronId?: number): Promise<void> {
   if (fetchBtn.disabled) return;
   const setLoading = (loading: boolean) => {
     fetchBtn.disabled = loading;
     for (const { button } of openButtons) button.disabled = loading;
-    for (const button of exampleButtons) {
-      button.disabled = loading;
-      button.textContent = loading ? "Loading the example…" : "Explore an example";
-    }
+    for (const button of exampleButtons) button.disabled = loading;
+    showExampleProgress(pmid, loading ? 0 : null);
   };
   setLoading(true);
   setStatus("Loading the example…");
   try {
-    const example = await fetchExample(import.meta.env.BASE_URL);
+    const example = await fetchExample(import.meta.env.BASE_URL, pmid, share => showExampleProgress(pmid, share));
     closeCollection();
     neurons = example.neurons;
     storedTexts = new Map(neurons.map((neuron, index) => [neuron.neuron_id, example.texts[index]]));
-    collection = { key: example.pmid, pmid: example.pmid };
+    collection = { key: pmid, pmid };
+    pmidInput.value = pmid;
     isExample = true;
     expectedCatalogSize = neurons.length;
     startScreen.hidden = true;
-    showPaper(example.pmid);
+    showPaper(pmid);
     renderTableHeader();
     fillNeuronTable();
     setLoading(false);
@@ -582,7 +617,11 @@ async function openExample(neuronId?: number): Promise<void> {
   }
 }
 
-for (const button of exampleButtons) button.addEventListener("click", () => void openExample());
+for (const button of exampleButtons) {
+  const pmid = EXAMPLE_PMIDS.find(item => item === button.dataset.example);
+  if (!pmid) throw new Error(`No example for PMID ${button.dataset.example}`);
+  button.addEventListener("click", () => void openExample(pmid));
+}
 requireEl<HTMLButtonElement>("#start-pmid").addEventListener("click", () => pmidInput.select());
 requireEl<HTMLButtonElement>("#start-folder").addEventListener("click", () => folderInput.click());
 
@@ -954,13 +993,13 @@ analysis.refresh();
 
 const sharedState = new URLSearchParams(window.location.search);
 const sharedPmid = sharedState.get("pmid");
-const sharedExample = sharedState.get("example") === "1";
+const sharedExample = exampleFromAddress(sharedState.get("example"));
 if (sharedExample || (sharedPmid && /^\d+$/.test(sharedPmid))) {
   const panel = sharedState.get("panel");
   openLeftPanel(panel ? `${panel}-panel` : null);
   const neuron = Number(sharedState.get("neuron"));
   if (sharedExample) {
-    void openExample(neuron).then(() => {
+    void openExample(sharedExample, neuron).then(() => {
       if (sharedState.get("tour") !== "1" || !isExample) return;
       return startTour(panel => panel === "pooled-plots" ? openPlots(true) : openLeftPanel(panel));
     }).catch(error => setStatus(`The tour is unavailable: ${errorMessage(error)}`, true));
