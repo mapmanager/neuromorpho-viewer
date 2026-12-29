@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cellMorphology, parseSwc } from "../../packages/morphology-analysis/src/index.ts";
-import { compartmentChoices, EACH_COMPARTMENT, openingFilter, tablePresets } from "./analysis-results.ts";
+import { compartmentChoices, EACH_COMPARTMENT, fourPlots, openingFilter, tablePresets } from "./analysis-results.ts";
 import type { AnalysisRun } from "./analysis-run.ts";
 
 const run = (pmid: string | null, scope: AnalysisRun["scope"], label: string | null) =>
@@ -41,5 +41,14 @@ test("Per cell presets open on Branching and plot columns that exist", () => {
     for (const { xColumn, yColumn } of plots) {
       for (const column of [xColumn, yColumn]) assert.ok(!column || columns.includes(column), `${name} plots ${column}`);
     }
+  }
+});
+
+test("every preset describes all four plots, repeating its first one", () => {
+  for (const { plots } of Object.values(tablePresets).flat()) {
+    const all = fourPlots(plots);
+    assert.equal(all.length, 4);
+    assert.deepEqual(all.slice(0, plots.length), plots);
+    for (const plot of all.slice(plots.length)) assert.deepEqual(plot, plots[0]);
   }
 });

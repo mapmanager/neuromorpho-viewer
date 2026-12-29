@@ -148,6 +148,14 @@ export function openingFilter(run: AnalysisRun): Record<string, string> {
   return opensOnChPlus ? { [CHOLINERGIC_COLUMN]: "Ch+" } : {};
 }
 
+/**
+ * Settings for all four plots NicePool holds. Those a preset leaves out repeat its first plot,
+ * so a larger layout keeps the same filter and grouping.
+ */
+export function fourPlots(plots: readonly PlotOverrides[]): PlotOverrides[] {
+  return Array.from({ length: 4 }, (_, index) => plots[index] ?? plots[0]);
+}
+
 /** Links between plotted rows and the neuron selected on the page. */
 type SelectionLink = {
   selectedNeuron: () => number | null;
@@ -254,7 +262,7 @@ export function mountAnalysisResults(container: HTMLElement, link: SelectionLink
         state: {
           layout,
           activePlotIndex: 0,
-          plots: plots.map(settings => ({ ...regroup(settings), preFilters })),
+          plots: fourPlots(plots).map(settings => ({ ...regroup(settings), preFilters })),
         },
       })), presets[0].name);
       plotted = { plot, neuronByRow: new Map(rows.map(row => [String(row.row_id), Number(row.neuron_id)])) };
