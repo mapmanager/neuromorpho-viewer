@@ -170,11 +170,17 @@ type SelectionLink = {
 export function mountAnalysisResults(container: HTMLElement, link: SelectionLink): {
   show: (view: AnalysisView | null) => void;
   highlight: () => void;
+  /** Give the plots the page's light or dark theme. */
+  syncTheme: () => void;
 } {
   let active: AnalysisView | null = null;
   let plotted: { plot: NicePoolElement; neuronByRow: Map<string, number> } | null = null;
   // One element shows every table, so its open panels and tab survive a change of table.
   let element: NicePoolElement | null = null;
+
+  function syncTheme(): void {
+    element?.setTheme(document.documentElement.dataset.theme === "light" ? "light" : "dark");
+  }
 
   function nicePool(): NicePoolElement {
     if (!element) {
@@ -185,7 +191,7 @@ export function mountAnalysisResults(container: HTMLElement, link: SelectionLink
       container.replaceChildren(element);
       fitToPane(element);
     }
-    element.setTheme(document.documentElement.dataset.theme === "light" ? "light" : "dark");
+    syncTheme();
     return element;
   }
 
@@ -282,5 +288,5 @@ export function mountAnalysisResults(container: HTMLElement, link: SelectionLink
     if (view && !element) container.textContent = "Loading NicePool…";
     if (view) void render(view);
   }
-  return { show, highlight };
+  return { show, highlight, syncTheme };
 }

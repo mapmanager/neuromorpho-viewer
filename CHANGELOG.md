@@ -17,6 +17,10 @@ What changed in each release, for people who use the viewer or its analysis.
 - Click the viewer's name to return to the start screen.
 - See the version and build details in the Info panel, to include when you report a problem.
 
+### Fixed
+
+- Switching between light and dark now also changes plots that are already open.
+
 ## 0.1.0 (2026-12-27)
 
 First release.

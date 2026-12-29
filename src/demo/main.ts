@@ -678,6 +678,7 @@ pmidInput.addEventListener("keydown", (event) => {
 });
 themeToggle.addEventListener("change", () => {
   applyTheme(themeToggle.checked);
+  analysis.syncTheme();
 });
 
 renderTableHeader();

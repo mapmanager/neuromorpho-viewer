@@ -82,6 +82,8 @@ type AnalysisPanel = {
   refresh: () => void;
   /** Mark the selected neuron in the plot. */
   highlight: () => void;
+  /** Give the plots the page's light or dark theme. */
+  syncTheme: () => void;
   /** Add a finished run to the current collection and show it. A run with the same key is replaced. */
   addRun: (key: string, run: AnalysisRun) => void;
   /** Whether leaving the page would lose a run. */
@@ -349,5 +351,5 @@ export function mountAnalysis(host: AnalysisHost): AnalysisPanel {
       .some(list => [...list].some(([key, { savedId }]) => savedId === undefined && key !== "example"));
   }
 
-  return { refresh, highlight: results.highlight, addRun, hasUnsavedRuns };
+  return { refresh, highlight: results.highlight, syncTheme: results.syncTheme, addRun, hasUnsavedRuns };
 }
