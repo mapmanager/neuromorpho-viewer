@@ -53,6 +53,21 @@ The first command runs the unit tests, the second checks types, and the third bu
 the site into `dist/`. The tests use small made-up cells with known answers. One of
 them checks that [Analysis tables](analysis-tables.md) lists every column.
 
+A browser test clicks everything on the start screen of the finished site, with
+NeuroMorpho.Org simulated as working, slow and down. It needs Chromium once:
+
+```bash
+npx playwright install chromium
+```
+
+Then build the site and [the docs](#work-on-these-docs), and run it:
+
+```bash
+npm run test:browser
+```
+
+The site is published only when this test passes.
+
 ## Where things are
 
 | Path | What it holds |

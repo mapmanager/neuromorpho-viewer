@@ -30,7 +30,7 @@ export async function fetchExample(
   siteUrl: string, pmid: ExamplePmid, onProgress: (share: number) => void,
 ): Promise<Example> {
   const response = await fetch(siteUrl + examplePath(pmid));
-  if (!response.ok || !response.body) throw new Error(`The example is unavailable: HTTP ${response.status}`);
+  if (!response.ok || !response.body) throw new Error(`This site answered with an error (HTTP ${response.status}).`);
   const size = Number(response.headers.get("content-length"));
   let received = 0;
   const counted = response.body.pipeThrough(new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({

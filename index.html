@@ -354,6 +354,9 @@
       }
       .centered-prompt[hidden] { display: none; }
       .centered-prompt :is(h2, p) { margin: 0; }
+      #load-prompt [data-step] { font-variant-numeric: tabular-nums; }
+      #load-prompt [data-note]:empty { display: none; }
+      #load-prompt [data-choices]:not([hidden]) { display: grid; gap: 0.9rem; }
       .centered-prompt .row { justify-content: center; }
       .centered-prompt a { color: var(--link); }
       .centered-prompt button { font-size: 1rem; padding: 0.4rem 0.65rem; }
@@ -362,7 +365,7 @@
       #example-choices > div { display: grid; gap: 0.5rem; justify-items: center; align-content: start; width: 16rem; }
       /* Covers the empty catalog and viewer, but not the status line. */
       #viewer-footer { grid-row: 4; }
-      #start-screen { grid-area: 1 / 1 / 4 / 2; z-index: 5; background: var(--bg); }
+      #start-screen, #load-prompt { grid-area: 1 / 1 / 4 / 2; z-index: 5; background: var(--bg); }
       /* Guided tour, in the page's colors. */
       .driver-popover.tour {
         max-width: 320px;
@@ -830,6 +833,18 @@
           <div id="swc-gallery"></div>
         </section>
         <div id="gallery-options" hidden></div>
+        <section id="load-prompt" class="centered-prompt" aria-labelledby="load-title" hidden>
+          <h2 id="load-title"></h2>
+          <p data-step></p>
+          <p data-note></p>
+          <div data-choices>
+            <div class="row">
+              <button data-retry class="primary" type="button">Try again</button>
+              <button data-back type="button">Back to the start screen</button>
+            </div>
+            <p data-hint class="hint">The examples on the start screen do not need <a href="https://neuromorpho.org/" target="_blank" rel="noopener noreferrer">NeuroMorpho.Org</a>.</p>
+          </div>
+        </section>
         <section id="start-screen" class="centered-prompt" aria-labelledby="start-title">
           <h2 id="start-title">Visualize, measure and compare neurons</h2>
           <p>Explore an example, already measured and plotted</p>
@@ -851,7 +866,7 @@
             under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.
           </p>
           <div id="papers-to-try">
-            <p>Other papers to try</p>
+            <p>Other papers to try, loaded live from NeuroMorpho.Org</p>
             <p><a href="?pmid=32463356" title="Get these cells from NeuroMorpho.Org">32463356</a>: 14 mouse layer 5 pyramidal cells, visual cortex (<a href="https://pubmed.ncbi.nlm.nih.gov/32463356/" target="_blank" rel="noopener noreferrer">PubMed</a>)</p>
             <p><a href="?pmid=25980955" title="Get these cells from NeuroMorpho.Org">25980955</a>: 592 mouse microglia, hippocampus (<a href="https://pubmed.ncbi.nlm.nih.gov/25980955/" target="_blank" rel="noopener noreferrer">PubMed</a>)</p>
           </div>

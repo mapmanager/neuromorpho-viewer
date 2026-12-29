@@ -3,6 +3,7 @@ import type {
   NeuroMorphoNeuron,
   NeuroMorphoSelectResponse,
 } from "./types.ts";
+import { askNeuroMorpho, type RequestOptions } from "./request.ts";
 
 /**
  * NeuroMorpho origin for API + SWC downloads.
@@ -29,10 +30,11 @@ export function cngSwcPath(neuron: NeuroMorphoNeuron): string {
 /**
  * Query NeuroMorpho `/api/neuron/select` by journal PMID (`reference_pmid`).
  * Mirrors `fetch_neuromorpho.py` primary path (no study-specific archive fallback).
+ * Large papers take several requests. `onPage` reports the neurons listed so far after each one.
  */
 export async function fetchNeuronsByPmid(
   pmid: string,
-  options: { size?: number; signal?: AbortSignal } = {}
+  options: RequestOptions & { size?: number; onPage?: (listed: number, total: number) => void } = {}
 ): Promise<{ neurons: NeuroMorphoNeuron[]; page?: NeuroMorphoSelectResponse["page"] }> {
   const trimmed = pmid.trim();
   if (!/^\d+$/.test(trimmed)) {
@@ -50,14 +52,7 @@ export async function fetchNeuronsByPmid(
   let pageCount = 1;
   while (pageIndex < pageCount) {
     url.searchParams.set("page", String(pageIndex));
-    const response = await fetch(url, {
-      signal: options.signal,
-      headers: { Accept: "application/json" },
-    });
-    if (!response.ok) {
-      throw new Error(`NeuroMorpho select failed: HTTP ${response.status} (page ${pageIndex + 1})`);
-    }
-    const data = (await response.json()) as NeuroMorphoSelectResponse;
+    const data = await askNeuroMorpho(url, response => response.json() as Promise<NeuroMorphoSelectResponse>, options);
     if (pageIndex === 0) {
       firstPage = data.page;
       const pageSize = firstPage?.size || size;
@@ -67,6 +62,7 @@ export async function fetchNeuronsByPmid(
       neurons.set(neuron.neuron_id, neuron);
     }
     pageIndex += 1;
+    options.onPage?.(neurons.size, firstPage?.totalElements ?? neurons.size);
   }
   return { neurons: [...neurons.values()], page: firstPage };
 }
@@ -76,13 +72,7 @@ export async function fetchCngSwcText(
   neuron: NeuroMorphoNeuron,
   options: { signal?: AbortSignal } = {}
 ): Promise<string> {
-  const response = await fetch(cngSwcPath(neuron), { signal: options.signal });
-  if (!response.ok) {
-    throw new Error(
-      `SWC download failed for ${neuron.neuron_name}: HTTP ${response.status}`
-    );
-  }
-  return response.text();
+  return askNeuroMorpho(cngSwcPath(neuron), response => response.text(), options);
 }
 
 /** Fetch NeuroMorpho Measurements for one neuron id. */
@@ -93,14 +83,8 @@ export async function fetchMorphometryById(
   if (!Number.isInteger(neuronId) || neuronId <= 0) {
     throw new Error(`Invalid neuron_id: ${neuronId}`);
   }
-  const response = await fetch(`${NMO_PROXY_PREFIX}/api/morphometry/id/${neuronId}`, {
-    signal: options.signal,
-    headers: { Accept: "application/json" },
-  });
-  if (!response.ok) {
-    throw new Error(`Morphometry failed for id ${neuronId}: HTTP ${response.status}`);
-  }
-  return (await response.json()) as NeuroMorphoMorphometry;
+  return askNeuroMorpho(`${NMO_PROXY_PREFIX}/api/morphometry/id/${neuronId}`,
+    response => response.json() as Promise<NeuroMorphoMorphometry>, options);
 }
 
 /** Website-like labels for `/api/morphometry` fields. */

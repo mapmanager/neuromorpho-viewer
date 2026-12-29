@@ -67,6 +67,14 @@ jobs:
           python -m pip install -r requirements-docs.txt
           mkdocs build --strict
 
+      # On the finished site, so nothing is published when a visitor's first clicks fail.
+      - name: Test the start screen in a browser
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:browser
+        env:
+          VITE_BASE: /neuromorpho-viewer/
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:

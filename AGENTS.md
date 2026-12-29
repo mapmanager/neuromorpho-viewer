@@ -28,6 +28,8 @@ Act as a **senior developer**:
 | `src/demo/analysis-export.ts` | Results block: download and copy tables. The files come from the package (`src/export.ts`) |
 | `src/demo/example.ts`, `example-build.ts` | Ready-made examples. The Vite build analyzes the cells stored in `examples/` |
 | `src/demo/tour.ts` | Steps of the guided tour, shown with `driver.js`. Review them when a button, panel or its purpose changes |
+| `src/demo/load-prompt.ts` | Message in the middle of the page while cells load, or when they cannot |
+| `e2e/` | Browser tests of everything on the start screen. Update them when it changes |
 | `src/demo/build-info.ts` | Version and commits shown in the Info panel. The Vite build fills them in, with the version from `CHANGELOG.md` |
 | `src/demo/local-swcs.ts` | Lists local SWC files as catalog entries |
 | `src/demo/saved-runs.ts` | Saved runs in IndexedDB. Loading never converts older runs |

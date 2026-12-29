@@ -16,6 +16,7 @@ import { neuronTableColumns } from "../neuromorpho/columns.ts";
 import type { NeuroMorphoNeuron } from "../neuromorpho/types.ts";
 import { COMPARTMENT_LABELS, SwcGrid, SwcViewer, type SwcGridDisplay } from "../swc-viewer/index.ts";
 import { mountAnalysis, type Collection } from "./analysis.ts";
+import { mountLoadPrompt } from "./load-prompt.ts";
 import { readLocalSwcs } from "./local-swcs.ts";
 import { catalogCell, errorMessage } from "./analysis-run.ts";
 import { EXAMPLE_PMIDS, exampleFromAddress, fetchExample, type ExamplePmid } from "./example.ts";
@@ -124,6 +125,10 @@ const openButtons = [
   { button: requireEl<HTMLButtonElement>("#open-folder"), input: folderInput },
 ];
 const startScreen = requireEl<HTMLElement>("#start-screen");
+const loadPrompt = mountLoadPrompt(requireEl<HTMLElement>("#load-prompt"), () => {
+  startScreen.hidden = false;
+  setStatus("");
+});
 const exampleButtons = document.querySelectorAll<HTMLButtonElement>("button[data-example]");
 const qaEl = requireEl<HTMLElement>("#qa");
 const morphometryEl = requireEl<HTMLElement>("#morphometry");
@@ -449,15 +454,32 @@ function closeCollection(): void {
 async function onFetchPmid(restore?: { neuron: number; gallery: boolean }): Promise<void> {
   if (fetchBtn.disabled) return;
   const pmid = pmidInput.value.trim();
+  if (!/^\d+$/.test(pmid)) { // Before closing the cells that are open.
+    pmidInput.setCustomValidity("Enter a PMID, a number such as 27706253.");
+    pmidInput.reportValidity();
+    return;
+  }
   fetchBtn.disabled = true;
   for (const { button } of openButtons) button.disabled = true;
   closeCollection();
   startScreen.hidden = true;
   keepVersion();
-  setStatus(`Fetching PMID ${pmid}…`);
+  setStatus(`Asking NeuroMorpho.Org for PMID ${pmid}…`);
   collectionSummary.textContent = `Fetching PMID ${pmid}…`;
+  loadPrompt.wait(`Getting the cells of PMID ${pmid}`, "Asking NeuroMorpho.Org…");
   try {
-    const result = await fetchNeuronsByPmid(pmid);
+    const result = await fetchNeuronsByPmid(pmid, {
+      onPage: (listed, total) => loadPrompt.step(`${listed} of ${total} cells listed…`),
+      onRetry: (attempt, retries) => loadPrompt.step(`No answer from NeuroMorpho.Org. Trying again (${attempt} of ${retries})…`),
+    });
+    if (!result.neurons.length) {
+      collectionSummary.textContent = "No collection loaded.";
+      setStatus(`No cells for PMID ${pmid}`, true);
+      loadPrompt.fail(`No cells for PMID ${pmid}`, "NeuroMorpho.Org lists no cells for this paper. Check the number, or try another paper.",
+        { aboutNeuroMorpho: true });
+      return;
+    }
+    loadPrompt.hide();
     neurons = result.neurons;
     collection = { key: pmid, pmid }; // Before the table, whose columns depend on the PMID.
     renderTableHeader();
@@ -477,11 +499,18 @@ async function onFetchPmid(restore?: { neuron: number; gallery: boolean }): Prom
     syncShareUrl();
   } catch (error) {
     collectionSummary.textContent = "No collection loaded.";
-    setStatus(error instanceof Error ? error.message : String(error), true);
+    setStatus(errorMessage(error), true);
+    if (collection) return; // Listed, so the cells stay in view.
+    loadPrompt.fail(`Could not get PMID ${pmid}`, errorMessage(error), {
+      aboutNeuroMorpho: true,
+      retry: () => {
+        pmidInput.value = pmid;
+        void onFetchPmid(restore);
+      },
+    });
   } finally {
     fetchBtn.disabled = false;
     for (const { button } of openButtons) button.disabled = false;
-    startScreen.hidden = collection !== null;
     if (collection) storeForOffline();
     syncGalleryControls();
     analysis.refresh();
@@ -545,6 +574,7 @@ async function openLocalSwcs(files: File[]): Promise<void> {
     if (!local.neurons.length) throw new Error("No .swc files found.");
     if (fetchBtn.disabled) return; // A PMID fetch started while the files were read.
     closeCollection();
+    loadPrompt.hide();
     neurons = local.neurons;
     storedTexts = local.texts;
     localCollections += 1;
@@ -601,6 +631,7 @@ async function openExample(pmid: ExamplePmid, neuronId?: number): Promise<void> 
   try {
     const example = await fetchExample(import.meta.env.BASE_URL, pmid, share => showExampleProgress(pmid, share));
     closeCollection();
+    loadPrompt.hide();
     neurons = example.neurons;
     storedTexts = new Map(neurons.map((neuron, index) => [neuron.neuron_id, example.texts[index]]));
     collection = { key: pmid, pmid };
@@ -617,7 +648,17 @@ async function openExample(pmid: ExamplePmid, neuronId?: number): Promise<void> 
     void downloadGallery(false).then(storeForOffline);
     if (neurons.some(neuron => neuron.neuron_id === neuronId)) selectNeuron(neuronId!);
   } catch (error) {
-    setStatus(errorMessage(error), true);
+    const message = error instanceof TypeError // How `fetch` reports a lost connection.
+      ? "The download did not finish. You may be offline." : errorMessage(error);
+    setStatus(message, true);
+    startScreen.hidden = true;
+    loadPrompt.fail("Could not get the example", message, {
+      aboutNeuroMorpho: false,
+      retry: () => {
+        startScreen.hidden = false; // Its button shows the progress.
+        void openExample(pmid, neuronId);
+      },
+    });
   } finally {
     setLoading(false);
   }
@@ -664,6 +705,7 @@ tableBody.addEventListener("click", (event) => {
 fetchBtn.addEventListener("click", () => {
   void onFetchPmid();
 });
+pmidInput.addEventListener("input", () => pmidInput.setCustomValidity(""));
 pmidInput.addEventListener("keydown", (event) => {
   if (event.key === "Enter") {
     event.preventDefault();
