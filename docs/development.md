@@ -171,5 +171,7 @@ because `requirements-docs.txt` fixes the versions.
 request. When a change reaches `main`, it also publishes both.
 
 The build also makes a service worker, which stores the viewer in each visitor's browser
-for offline use. After publishing, a reload can still show the old version. Close every
-tab of the site and open it again to see the new one. `npm run dev` does not use it.
+for offline use. After publishing, the start screen shows the old version for a few seconds,
+then reloads as the new one. It waits while any tab has cells open, so a link that opens
+cells can keep showing the old version. The code is in `src/demo/offline.ts`.
+`npm run dev` does not use it.

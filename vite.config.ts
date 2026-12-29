@@ -64,11 +64,11 @@ export default defineConfig({
     name: "build-info",
     transformIndexHtml: html => html.replace("%BUILD_INFO%", buildInfo(nicePoolAvailable ? mwcRoot : null)),
   },
-  // Stores the viewer, plots and examples in the browser for offline use. A new version takes
-  // over once every open viewer is closed ("prompt" without a prompt), never during work.
+  // Stores the viewer, plots and examples in the browser for offline use. A new version
+  // waits ("prompt") until `updateWhenIdle` in src/demo/offline.ts lets it take over, never during work.
   VitePWA({
     registerType: "prompt",
-    injectRegister: false, // `storeForOffline` in main.ts
+    injectRegister: false, // `storeForOffline` in src/demo/offline.ts
     manifest: false, // public/manifest.webmanifest
     workbox: {
       globPatterns: ["**/*.{html,js,css,svg,png,webmanifest,gzip}"],

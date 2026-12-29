@@ -19,6 +19,7 @@ What changed in each release, for people who use the viewer or its analysis.
 
 ### Fixed
 
+- The start screen switches to a new version by itself, unless cells are open in another tab.
 - Switching between light and dark now also changes plots that are already open.
 
 ## 0.1.0 (2026-12-27)

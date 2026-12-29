@@ -95,8 +95,9 @@ keeps about 21 MB in your browser: the viewer, the plots and both examples. You 
 internet only to load cells from NeuroMorpho.Org, to show a paper's title from PubMed
 and to read these pages.
 
-To get a new version, close every tab and window of the viewer and these pages, then
-open it again. **This build**, in the Info panel, shows which version you have.
+The start screen switches to a new version by itself, a few seconds after it opens. If
+the viewer has cells open in any tab or window, the switch waits until you close them and
+open the start screen again. **This build**, in the Info panel, shows which version you have.
 
 ## What you can measure
 

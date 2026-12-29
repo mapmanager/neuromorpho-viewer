@@ -19,6 +19,7 @@ import { mountAnalysis, type Collection } from "./analysis.ts";
 import { readLocalSwcs } from "./local-swcs.ts";
 import { catalogCell, errorMessage } from "./analysis-run.ts";
 import { EXAMPLE_PMIDS, exampleFromAddress, fetchExample, type ExamplePmid } from "./example.ts";
+import { keepVersion, storeForOffline, updateWhenIdle } from "./offline.ts";
 import { startTour } from "./tour.ts";
 import { checkSwc, parseSwc } from "../../packages/morphology-analysis/src/index.ts";
 
@@ -452,6 +453,7 @@ async function onFetchPmid(restore?: { neuron: number; gallery: boolean }): Prom
   for (const { button } of openButtons) button.disabled = true;
   closeCollection();
   startScreen.hidden = true;
+  keepVersion();
   setStatus(`Fetching PMID ${pmid}…`);
   collectionSummary.textContent = `Fetching PMID ${pmid}…`;
   try {
@@ -537,6 +539,7 @@ async function showSelectedSwc(): Promise<void> {
 /** Open local SWC files as the current collection. Nothing is uploaded. */
 async function openLocalSwcs(files: File[]): Promise<void> {
   if (fetchBtn.disabled) return;
+  keepVersion();
   try {
     const local = await readLocalSwcs(files);
     if (!local.neurons.length) throw new Error("No .swc files found.");
@@ -559,16 +562,6 @@ async function openLocalSwcs(files: File[]): Promise<void> {
     else syncShareUrl();
   } catch (error) {
     setStatus(errorMessage(error), true);
-  }
-}
-
-/**
- * Store the site in the browser for offline use, once per page. Waits until cells are open, because its
- * 20 MB would slow down a new visitor's example. Development has nothing to store.
- */
-function storeForOffline(): void {
-  if (import.meta.env.PROD && "serviceWorker" in navigator) {
-    void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`);
   }
 }
 
@@ -602,6 +595,7 @@ async function openExample(pmid: ExamplePmid, neuronId?: number): Promise<void> 
     for (const button of exampleButtons) button.disabled = loading;
     showExampleProgress(pmid, loading ? null : "done");
   };
+  keepVersion();
   setLoading(true);
   setStatus("Loading the example…");
   try {
@@ -1039,3 +1033,4 @@ if (sharedExample || (sharedPmid && /^\d+$/.test(sharedPmid))) {
     void onFetchPmid({ neuron, gallery: sharedState.get("view") === "gallery" });
   }
 }
+void updateWhenIdle(); // After the links above, whose cells keep this version.
