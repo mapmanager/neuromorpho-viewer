@@ -35,7 +35,7 @@ uv run packages/morphology-analysis/validation/compare.py --draft
 uv run packages/morphology-analysis/validation/plot.py --draft
 ```
 
-All 742 cells, in about 70 seconds. This `plot.py` replaces the figure in the docs:
+All 742 cells, in about 70 seconds. This `plot.py` replaces the figures in the docs:
 
 ```sh
 uv run packages/morphology-analysis/validation/compare.py
@@ -63,9 +63,9 @@ Git ignores `tmp/`, so you can delete it at any time.
 | Path | Holds |
 |---|---|
 | `tmp/nmo_<PMID>/` | The paper's SWC files, downloaded once |
-| `tmp/validation/reference/` | `draft.csv`, `draft.png` and `full.csv` for the reference papers |
-| `tmp/validation/pmid_<PMID>/` | The same for another paper, and `full.png` |
-| `docs/images/validation.png` | The full reference figure |
+| `tmp/validation/reference/` | `draft.csv`, `full.csv` and the draft figures (`draft-….png`) for the reference papers |
+| `tmp/validation/pmid_<PMID>/` | The same for another paper, and its full figures (`full-….png`) |
+| `docs/images/validation-….png` | The full reference figures |
 
 ## Reading the output
 

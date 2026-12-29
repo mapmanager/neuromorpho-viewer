@@ -115,7 +115,7 @@ npm run build --prefix packages/morphology-analysis
 ```
 
 **NeuroM and NAVis.** Compares 13 measurements with each library's own functions and
-redraws the figure in [Validation](validation.md). Missing cells are downloaded, and it
+redraws the figures in [Validation](validation.md). Missing cells are downloaded, and it
 takes about a minute. Add `--draft` to both commands for a quick look at fewer cells:
 
 ```bash
@@ -123,7 +123,7 @@ uv run packages/morphology-analysis/validation/compare.py
 uv run packages/morphology-analysis/validation/plot.py
 ```
 
-To check a different paper, give its PMID. The values and figure go to
+To check a different paper, give its PMID. The values and figures go to
 `tmp/validation/pmid_<PMID>/`:
 
 ```bash

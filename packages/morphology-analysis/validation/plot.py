@@ -5,7 +5,7 @@
 """Draw the values saved by compare.py.
 
 Give it the same options as compare.py. Figures go beside the values in
-tmp/validation/, except the full reference figure, which goes to docs/images:
+tmp/validation/, except the full reference figures, which go to docs/images:
 
     uv run plot.py [--draft]
     uv run plot.py --pmid PMID [--draft]
@@ -18,6 +18,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import pandas as pd
 from matplotlib.axes import Axes
+from matplotlib.figure import Figure
 
 ROOT = Path(__file__).resolve().parents[3]
 RESULTS = ROOT / "tmp" / "validation"
@@ -40,6 +41,12 @@ MEASURES = {
     "Tip path length": ("µm", "log", 1e-3),
     "Local fork angle": ("rad", "linear", 1e-3),
     "Remote fork angle": ("rad", "linear", 1e-3),
+}
+# End of each file name, then its columns and measures. The first holds one value per
+# cell, and the second many.
+FIGURES = {
+    "per-cell": (3, list(MEASURES)[:9]),
+    "sholl-tips-angles": (2, list(MEASURES)[9:]),
 }
 
 
@@ -89,22 +96,23 @@ def draw_difference(axis: Axes, rows: pd.DataFrame, library: str, limit: float, 
     axis.set_title(note, fontsize=8, color="0.3", loc="right", pad=2)
 
 
-def main() -> None:
-    """Draw one block per measure: agreement, then each library's difference."""
-    parser = argparse.ArgumentParser(description="Draw the values saved by compare.py.")
-    parser.add_argument("--pmid", help="draw this paper instead of the reference papers")
-    parser.add_argument("--draft", action="store_true", help="draw the draft values")
-    options = parser.parse_args()
-    folder = RESULTS / (f"pmid_{options.pmid}" if options.pmid else "reference")
-    values = folder / f"{'draft' if options.draft else 'full'}.csv"
-    if not values.exists():
-        sys.exit(f"{values} is missing. Run compare.py first, with the same options.")
-    rows = pd.read_csv(values, dtype={"pmid": str}, keep_default_na=False)
-    colors = dict(zip(rows.pmid.unique(), COLORS))
+def draw_figure(rows: pd.DataFrame, columns: int, measures: list[str], colors: dict[str, str]) -> Figure:
+    """Draw one block per measure: agreement, then each library's difference.
 
-    figure = plt.figure(figsize=(14, 24), layout="constrained")
-    blocks = figure.subfigures(4, 4, hspace=0.03).flat
-    for block, (measure, (unit, scale, smallest)) in zip(blocks, MEASURES.items()):
+    Args:
+        rows: Every value saved by compare.py.
+        columns: Blocks in each row of the figure.
+        measures: Measures to draw, filling every row.
+        colors: Color of each paper.
+
+    Returns:
+        The figure.
+    """
+    height = len(measures) // columns
+    figure = plt.figure(figsize=(3.7 * columns, 6 * height), layout="constrained")
+    blocks = figure.subfigures(height, columns, hspace=0.03).flat
+    for block, measure in zip(blocks, measures, strict=True):
+        unit, scale, smallest = MEASURES[measure]
         part = rows[rows.measure == measure]
         # Both strips share one height, so the libraries can be compared by eye.
         limit = max(smallest, 1.2 * part.difference.abs().max())
@@ -122,10 +130,27 @@ def main() -> None:
     cells = rows.groupby("pmid").file.nunique()
     labels = [f"PMID {pmid} ({cells[pmid]} cells)" for pmid in colors]
     figure.legend(dots, labels, loc="outside upper center", ncols=len(colors), frameon=False, fontsize=10)
+    return figure
+
+
+def main() -> None:
+    """Draw both figures from the saved values."""
+    parser = argparse.ArgumentParser(description="Draw the values saved by compare.py.")
+    parser.add_argument("--pmid", help="draw this paper instead of the reference papers")
+    parser.add_argument("--draft", action="store_true", help="draw the draft values")
+    options = parser.parse_args()
+    folder = RESULTS / (f"pmid_{options.pmid}" if options.pmid else "reference")
+    values = folder / f"{'draft' if options.draft else 'full'}.csv"
+    if not values.exists():
+        sys.exit(f"{values} is missing. Run compare.py first, with the same options.")
+    rows = pd.read_csv(values, dtype={"pmid": str}, keep_default_na=False)
+    colors = dict(zip(rows.pmid.unique(), COLORS))
+
     is_docs_figure = not options.pmid and not options.draft
-    path = ROOT / "docs" / "images" / "validation.png" if is_docs_figure else values.with_suffix(".png")
-    figure.savefig(path, dpi=110)
-    print(f"Saved {path}")
+    for name, (columns, measures) in FIGURES.items():
+        path = ROOT / "docs" / "images" / f"validation-{name}.png" if is_docs_figure else folder / f"{values.stem}-{name}.png"
+        draw_figure(rows, columns, measures, colors).savefig(path, dpi=110)
+        print(f"Saved {path}")
 
 
 if __name__ == "__main__":

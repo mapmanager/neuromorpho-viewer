@@ -259,4 +259,4 @@ testing tip or angle data elsewhere.
 ## Checking the results
 
 The measurements match two established Python libraries, NeuroM and NAVis, on 742 cells.
-See [Validation](validation.md) for the figure, the small differences and their reasons.
+See [Validation](validation.md) for the figures, the small differences and their reasons.

@@ -35,7 +35,7 @@ import pandas as pd
 PACKAGE = Path(__file__).resolve().parents[1]
 ROOT = PACKAGE.parents[1]
 DATA = ROOT / "tmp"
-# The papers behind the figure in the docs, by PMID, and the Sholl step for each in
+# The papers behind the figures in the docs, by PMID, and the Sholl step for each in
 # µm. The last holds microglia, which are far smaller than neurons.
 REFERENCE_PAPERS = {"39576005": 40, "32463356": 40, "25980955": 5}
 # A cell reaching this many times further than its paper's median is worth checking.

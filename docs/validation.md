@@ -17,23 +17,37 @@ All 742 cells of three papers on NeuroMorpho.Org:
 
 ## The results
 
-[![Thirteen measurements from this package plotted against NeuroM and NAVis, with the difference from each library below](images/validation.png)](images/validation.png)
-
 Each point in a large plot is one value, from this package and from a library. Points on
-the line agree. The two strips below show the library's value minus ours. Most axes are
+the line agree. The two strips below show the library's value minus ours. Many axes are
 logarithmic, because microglia are so much smaller than neurons.
+
+### Per cell
+
+One value for each cell.
+
+[![Nine per-cell measurements from this package plotted against NeuroM and NAVis, with the difference from each library below](images/validation-per-cell.png)](images/validation-per-cell.png)
 
 | Measurement | NeuroM | NAVis |
 |---|---|---|
-| Tips | Identical | Identical |
+| Cable length, Y extent | Within 0.002 µm | Within 0.001 µm |
+| Process area | Within 0.03 µm² (0.0002%) | Within 0.0002 µm² |
 | Branch points | Identical | 1 to 3 lower in 259 of 742 cells |
+| Tips | Identical | Identical |
 | Maximum branch order | Identical | Not in NAVis |
 | Mean branch length | Lower in 259 of 742 cells | Identical |
-| Mean tortuosity | Lower in the same cells | Identical |
+| Mean tortuosity | Lower in 235 of the same cells | Identical |
 | Partition asymmetry | Identical | Not in NAVis |
+
+### Sholl, tips and angles
+
+Many values for each cell: one for each Sholl sphere, tip or fork.
+
+[![Sholl crossings, tip path length, local fork angle and remote fork angle from this package plotted against NeuroM and NAVis, with the difference from each library below](images/validation-sholl-tips-angles.png)](images/validation-sholl-tips-angles.png)
+
+| Measurement | NeuroM | NAVis |
+|---|---|---|
 | Sholl crossings | 2 lower in 9 of 7,416 counts | 2 lower in the same 9 counts |
-| Cable length, tip path length, Y extent | Within 0.002 µm | Within 0.008 µm |
-| Process area | Within 0.03 µm² (0.0002%) | Within 0.0002 µm² |
+| Tip path length | Within 0.0005 µm | Within 0.008 µm |
 | Local fork angle | Within 0.0001 rad | Identical |
 | Remote fork angle | Within 0.0001 rad | Not in NAVis |
 
