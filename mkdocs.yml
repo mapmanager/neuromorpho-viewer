@@ -22,6 +22,9 @@ exclude_docs: |
 
 theme:
   name: material
+  # The viewer's own icon, linked from public/ so there is one copy to change.
+  logo: images/icon.svg
+  favicon: images/icon.svg
   features:
     - navigation.top
     - search.highlight
