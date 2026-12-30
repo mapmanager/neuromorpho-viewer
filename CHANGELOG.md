@@ -4,6 +4,14 @@ What changed in each release, for people who use the viewer or its analysis.
 
 ## Unreleased
 
+## 0.2.1 (2026-12-30)
+
+The viewer, its measurements and its docs are the same as in 0.2.0.
+
+### Added
+
+- Archive each release on Zenodo, starting with this one, so it has a DOI to cite.
+
 ## 0.2.0 (2026-12-29)
 
 Every measurement from 0.1.0 gives the same results. Results now carry `algorithm_version`
