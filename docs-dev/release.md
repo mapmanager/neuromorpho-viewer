@@ -25,8 +25,13 @@ Run every command below from the root of this repository, with
 ## 1. Update the changelog and check the code
 
 In `CHANGELOG.md`, rename **Unreleased** to the new version and date, such as
-`## 0.1.0 (2026-12-27)`, and add a new empty **Unreleased** section above it. Commit and
-push.
+`## 0.1.0 (2026-12-27)`, and add a new empty **Unreleased** section above it.
+
+In `CITATION.cff`, set `date-released` to the same date. GitHub takes the year in **Cite
+this repository** from it. In a new year, also change the year in the citation in
+`README.md` and `docs/index.md`.
+
+Commit and push.
 
 Both repositories should be on `main`, up to date and with nothing uncommitted:
 
