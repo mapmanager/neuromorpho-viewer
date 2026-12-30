@@ -1,5 +1,9 @@
 # Neuron Morphology Viewer
 
+[![DOI: 10.5281/zenodo.25811864](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25811864-blue)](https://doi.org/10.5281/zenodo.25811864)
+[![Latest release](https://img.shields.io/github/v/release/mapmanager/neuromorpho-viewer)](https://github.com/mapmanager/neuromorpho-viewer/releases/latest)
+[![License: GPL-3.0](https://img.shields.io/github/license/mapmanager/neuromorpho-viewer)](LICENSE)
+
 Thousands of published neurons can be downloaded by anyone. Comparing them is still
 harder than it should be: you find the files, install software, write a script, and
 only then learn whether two groups of cells really differ.
@@ -36,10 +40,16 @@ separate TypeScript package that also runs without a browser. The docs explain
 To work on the code, run `npm ci`, then `npm run dev`. See
 [Development](docs/development.md).
 
-## Cite
+## How to cite
 
-Use **Cite this repository** on GitHub, and please also cite
-[NeuroMorpho.Org](https://neuromorpho.org/) and the papers whose cells you use.
+If you use this viewer in your research, please cite it:
+
+> Cudmore, R. H. (2026). *Neuron Morphology Viewer: 3D SWC, Sholl and Convex Hull
+> Analysis* [Computer software]. Zenodo. <https://doi.org/10.5281/zenodo.25811864>
+
+This DOI always leads to the newest version. To cite the exact version you used, choose
+it on the Zenodo page. Please also cite [NeuroMorpho.Org](https://neuromorpho.org/) and
+the original papers for any cells you use.
 
 Made by Robert H. Cudmore. More projects: [mapmanager.net](https://mapmanager.net).
 License: [GNU GPL v3](LICENSE).

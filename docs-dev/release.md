@@ -9,15 +9,15 @@ The git tag, such as `v0.1.0`, is the release version. Nothing in the code has t
 change to match it. `algorithm_version` in saved results is separate: it describes the
 analysis method, not the release.
 
-## Once: connect Zenodo
+## Zenodo
 
-Do this **before** the first release. Zenodo archives releases made after it is
-switched on.
+Zenodo is connected to `mapmanager/neuromorpho-viewer` and archives every release since
+0.2.1. To check that it is still switched on, open
+[Zenodo's GitHub settings](https://zenodo.org/account/settings/github/). It only picks up
+releases made while it is on.
 
-1. Log in to [zenodo.org](https://zenodo.org/) with GitHub.
-2. Open [Zenodo's GitHub settings](https://zenodo.org/account/settings/github/) and
-   switch on `mapmanager/neuromorpho-viewer`. If it is not listed, sync the list, then
-   check that the `mapmanager` organization on GitHub allows Zenodo.
+The DOI for all versions is [10.5281/zenodo.25811864](https://doi.org/10.5281/zenodo.25811864).
+It is already in `CITATION.cff`, `README.md` and `docs/index.md`, and never changes.
 
 Run every command below from the root of this repository, with
 `mapmanager-web-components` cloned beside it.
@@ -112,12 +112,8 @@ Reload [Zenodo's GitHub settings](https://zenodo.org/account/settings/github/) a
 few minutes and open the new record. Check the title, author, ORCID, license and
 version. If the release failed, that page shows the error.
 
-## 6. First release only: add the DOI
+The new version gets its own DOI, and the DOI for all versions now leads to it. Nothing
+in the repository needs to change.
 
-Zenodo gives two DOIs: one for this version, and one for **all versions**, which always
-leads to the newest. Use the all-versions DOI, so it never needs updating:
-
-- `CITATION.cff`: add `doi: 10.5281/zenodo.NNNNNNN`
-- `README.md` and `docs/index.md`: add it where they explain how to cite the software
-
-Commit and push. The archived `v0.1.0` will not contain its own DOI, which is normal.
+GitHub announces each release to Zenodo twice, so its webhook page may show one delivery
+that failed with 409, "The release has already been received". That is normal.

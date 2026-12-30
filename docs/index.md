@@ -131,11 +131,20 @@ in the Analysis panel lists anything unusual, such as a flat tracing or a branch
 that starts far from the soma. Files that cannot be read are skipped and listed.
 Warnings never change your data.
 
-## Cite and contact
+## How to cite
 
-Please cite [NeuroMorpho.Org](https://neuromorpho.org/) and the original papers
-for any cells you use. To cite this software, use **Cite this repository** on its
-[GitHub page](https://github.com/mapmanager/neuromorpho-viewer).
+If you use this viewer in your research, please cite it:
+
+> Cudmore, R. H. (2026). *Neuron Morphology Viewer: 3D SWC, Sholl and Convex Hull
+> Analysis* [Computer software]. Zenodo. <https://doi.org/10.5281/zenodo.25811864>
+
+This DOI always leads to the newest version. To cite the exact version you used, choose
+it on the Zenodo page. Versions before 0.2.1 are not there.
+
+Please also cite [NeuroMorpho.Org](https://neuromorpho.org/) and the original papers
+for any cells you use.
+
+## Contact
 
 Made by Robert H. Cudmore. More projects are at
 [mapmanager.net](https://mapmanager.net).
