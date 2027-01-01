@@ -57,7 +57,8 @@ reconstructions.
 ### Your own files
 
 Press **Open SWC** for one file, or **Open folder** for a folder and its
-subfolders. Your files are read in your browser and are never uploaded.
+subfolders. Your files are read in your browser and are never uploaded. The site counts
+visits with [GoatCounter](https://www.goatcounter.com/), without cookies.
 
 !!! tip "Comparing groups"
     Put each group in its own subfolder, such as `control` and `treated`. Plots

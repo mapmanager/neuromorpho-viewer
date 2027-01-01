@@ -4,6 +4,10 @@ What changed in each release, for people who use the viewer or its analysis.
 
 ## Unreleased
 
+### Added
+
+- Count visits to the public site with GoatCounter, without cookies. Your files and the papers you open are not sent.
+
 ## 0.2.1 (2026-12-30)
 
 The viewer, its measurements and its docs are the same as in 0.2.0.

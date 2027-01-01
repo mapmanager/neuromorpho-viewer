@@ -22,6 +22,7 @@ import { catalogCell, errorMessage } from "./analysis-run.ts";
 import { EXAMPLE_PMIDS, exampleFromAddress, fetchExample, type ExamplePmid } from "./example.ts";
 import { keepVersion, storeForOffline, updateWhenIdle } from "./offline.ts";
 import { startTour } from "./tour.ts";
+import { countVisit } from "./visits.ts";
 import { checkSwc, parseSwc } from "../../packages/morphology-analysis/src/index.ts";
 
 function requireEl<T extends Element>(selector: string): T {
@@ -1076,3 +1077,5 @@ if (sharedExample || (sharedPmid && /^\d+$/.test(sharedPmid))) {
   }
 }
 void updateWhenIdle(); // After the links above, whose cells keep this version.
+
+countVisit();
